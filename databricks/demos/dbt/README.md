@@ -143,6 +143,19 @@ watches two failure classes:
   it to `MEASURE(`Usage Records`)` over the same window: if ANY join starts fanning out,
   the numbers stop matching.
 
+**Proving why metric views matter for AI agents (MLflow eval).** `evals/metric_views_spend/`
+runs the exact same LLM and SQL tool loop against **raw `system.*` tables** vs
+**`billing_usage_metrics`** across 12 real FinOps questions (live ground truth, `@mlflow.trace`
+spans, `mlflow.genai.evaluate`, and `mlflow.genai.compare_evaluations`). Run it with:
+
+```bash
+make metric-views-eval
+```
+
+On a live 7-day run with `databricks-claude-sonnet-4-6`, the metric view raised answer accuracy
+from **58.3% → 91.7%** while cutting SQL calls by **57%** (6.17 → 2.67, p=0.002) and tokens
+by **54%** (21.3k → 9.8k, p=0.0049). See **[evals/metric_views_spend/README.md](evals/metric_views_spend/README.md)**.
+
 ## S3 storage analytics: what your buckets cost, and what to delete
 
 `tag:s3_inventory` turns [AWS S3 Inventory](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-inventory.html)

@@ -9,3 +9,12 @@ requires-python = ">=3.11"
 dependencies = [
     "dbt-databricks==1.13.0",
 ]
+
+[project.optional-dependencies]
+# Optional MLflow GenAI agent evaluation suite (evals/metric_views_spend/).
+# Kept out of core dependencies so dbt CI/prod installs stay lean and fast.
+eval = [
+    "mlflow>=3.14.0",
+    "openai>=1.50.0",
+    "databricks-sdk>=0.40.0",
+]
