@@ -131,17 +131,21 @@ SPEND_QUESTION_SPECS: tuple[SpendQuestionSpec, ...] = (
     SpendQuestionSpec(
         case_id="q06_top_warehouse_size",
         category="scd_join",
-        failure_mode_tested="Point-in-time warehouse_size attribution when warehouses resize over time",
+        failure_mode_tested=(
+            "Point-in-time warehouse_size attribution when warehouses resize over time "
+            "+ SQL product scope"
+        ),
         question_template=(
-            "Across all SQL warehouses, which warehouse size (e.g., SMALL, MEDIUM, LARGE, 4X_LARGE) "
-            "accounted for the highest list-price spend in USD from {start_date} through {end_date} "
-            "(inclusive), and what was its spend?"
+            "Within the SQL billing origin product, which SQL warehouse size "
+            "(e.g., SMALL, MEDIUM, LARGE, 4X_LARGE) accounted for the highest list-price spend "
+            "in USD from {start_date} through {end_date} (inclusive), and what was its spend?"
         ),
         ground_truth_sql_template=(
             "SELECT `Warehouse Size` AS expected_entity, "
             "ROUND(MEASURE(`List Cost (USD)`), 2) AS expected_number "
             "FROM {metric_view} "
             "WHERE `Usage Date` BETWEEN '{start_date}' AND '{end_date}' "
+            "AND `Billing Origin Product` = 'SQL' "
             "AND `Warehouse Size` IS NOT NULL "
             "GROUP BY ALL ORDER BY expected_number DESC LIMIT 1"
         ),
@@ -154,8 +158,9 @@ SPEND_QUESTION_SPECS: tuple[SpendQuestionSpec, ...] = (
             "SCD join on system.compute.clusters + classic-product filter (JOBS/ALL_PURPOSE/DLT)"
         ),
         question_template=(
-            "Which cluster owner incurred the highest classic-compute list-price spend in USD "
-            "from {start_date} through {end_date} (inclusive), and how much was that spend?"
+            "Across classic-compute products (JOBS, ALL_PURPOSE, and DLT), which cluster owner "
+            "incurred the highest list-price spend in USD from {start_date} through {end_date} "
+            "(inclusive), and how much was that spend?"
         ),
         ground_truth_sql_template=(
             "SELECT `Cluster Owner` AS expected_entity, "
