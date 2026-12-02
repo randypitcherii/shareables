@@ -27,7 +27,7 @@ DEPLOY_DATE := $(shell date +%Y-%m-%d)
 DEV_CATALOG := $(or $(DBT_DEFAULT_CATALOG),$(shell sed -n 's/^DBT_DEFAULT_CATALOG=//p' .env 2>/dev/null | tail -1),rpw_dev)
 GIT_SHA := $(shell git rev-parse HEAD)
 
-.PHONY: venv deps build run test pytest patterns patterns-seeds ai-ml-inference ai-ml-inference-endpoint ai-gateway ai-gateway-eval ai-gateway-dashboard s3-storage s3-storage-dashboard metric-views-eval deploy deploy-dev deploy-prod deploy-prod-local
+.PHONY: venv deps build run test pytest patterns patterns-seeds ai-ml-inference ai-ml-inference-endpoint ai-gateway ai-gateway-eval ai-gateway-dashboard s3-storage s3-storage-dashboard metric-views-eval metric-views-sweep deploy deploy-dev deploy-prod deploy-prod-local
 
 # ---- uv venv management ----------------------------------------------------
 
@@ -57,11 +57,17 @@ pytest: venv
 # ---- Metric views vs raw system tables MLflow agent eval --------------------
 # Compares the same SQL agent answering common spend questions against raw
 # system.* tables vs the dbt-managed `billing_usage_metrics` metric view.
+# Uses Databricks Unity Gateway Responses API by default.
 # Override defaults via env vars:
-#   EVAL_MODEL=databricks-claude-sonnet-4-6 EVAL_METRIC_VIEW=... make metric-views-eval
+#   EVAL_MODEL=databricks-claude-sonnet-5-5 EVAL_METRIC_VIEW=... make metric-views-eval
 EVAL_ARGS ?=
 metric-views-eval:
 	uv run --extra eval python -m evals.metric_views_spend.run_eval $(EVAL_ARGS)
+
+# Run the multi-model sweep via Unity Gateway and render Pareto & efficiency charts
+SWEEP_ARGS ?=
+metric-views-sweep:
+	uv run --extra eval python -m evals.metric_views_spend.sweep $(SWEEP_ARGS)
 
 # ---- migration pattern examples (models/patterns/README.md) ---------------
 

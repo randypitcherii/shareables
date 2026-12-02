@@ -3,6 +3,12 @@
 Both modes run the exact same LLM, system-prompt structure, tool loop, and warehouse:
 - `raw_system_tables`: agent discovers and queries raw `system.*` billing/compute/lakeflow tables.
 - `metric_views`: agent discovers and queries the dbt-managed Unity Catalog metric view.
+
+By default, requests route through **Databricks Unity Gateway** using the **OpenAI Responses API**
+(`https://<workspace_id>.ai-gateway.cloud.databricks.com/mlflow/v1`), which provides one unified
+tool-calling interface across Anthropic and OpenAI Foundation Models — including Unity-Gateway-only
+models such as `system.ai.gpt-6-2-sol`. Legacy `/serving-endpoints` `/chat/completions` remains
+available via `api_mode="chat"`.
 """
 
 from __future__ import annotations
@@ -11,15 +17,18 @@ import json
 import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import mlflow
 from databricks.sdk import WorkspaceClient
 from mlflow.entities import SpanType
 from openai import OpenAI
 
+from .pricing import compute_cost_usd
 from .sql_client import DatabricksSqlClient
 
 AgentMode = Literal["raw_system_tables", "metric_views"]
+ApiMode = Literal["responses", "chat"]
 
 RAW_SYSTEM_TABLES: tuple[str, ...] = (
     "system.billing.usage",
@@ -34,6 +43,7 @@ RAW_SYSTEM_TABLES: tuple[str, ...] = (
     "system.serving.served_entities",
 )
 
+# Tool schemas in OpenAI Chat Completions format (nested under `function`).
 SQL_TOOL_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
@@ -96,6 +106,17 @@ SQL_TOOL_SCHEMA: list[dict[str, Any]] = [
     },
 ]
 
+# Equivalent Responses API tool schemas (flat top-level name/description/parameters).
+RESPONSES_TOOL_SCHEMA: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "name": tool["function"]["name"],
+        "description": tool["function"]["description"],
+        "parameters": tool["function"]["parameters"],
+    }
+    for tool in SQL_TOOL_SCHEMA
+]
+
 
 def build_system_prompt(mode: AgentMode, *, metric_view_fqn: str) -> str:
     """Build a fair, symmetric system prompt differing only in the exposed data layer."""
@@ -147,11 +168,50 @@ def forbidden_references_for_mode(mode: AgentMode, *, metric_view_fqn: str) -> t
     )
 
 
+def derive_unity_gateway_url(workspace_client: WorkspaceClient) -> str:
+    """Derive the workspace's Unity Gateway OpenAI-compatible base URL.
+
+    Standard Databricks cloud domains:
+      - AWS:   https://<workspace_id>.ai-gateway.cloud.databricks.com/mlflow/v1
+      - Azure: https://<workspace_id>.ai-gateway.azuredatabricks.net/mlflow/v1
+      - GCP:   https://<workspace_id>.ai-gateway.gcp.databricks.com/mlflow/v1
+    """
+    workspace_id = workspace_client.get_workspace_id()
+    hostname = (urlparse(workspace_client.config.host).hostname or "").lower()
+    if hostname.endswith(".azuredatabricks.net"):
+        domain = "ai-gateway.azuredatabricks.net"
+    elif hostname.endswith(".gcp.databricks.com"):
+        domain = "ai-gateway.gcp.databricks.com"
+    else:
+        domain = "ai-gateway.cloud.databricks.com"
+    return f"https://{workspace_id}.{domain}/mlflow/v1"
+
+
+def make_openai_client(
+    workspace_client: WorkspaceClient,
+    *,
+    api_mode: ApiMode = "responses",
+    base_url: str | None = None,
+) -> OpenAI:
+    """Create an OpenAI client pointed at Unity Gateway (default) or legacy Serving Endpoints."""
+    headers = workspace_client.config.authenticate()
+    auth = headers.get("Authorization", "")
+    token = auth.split(" ", 1)[1] if " " in auth else auth
+    if base_url:
+        resolved_url = base_url.rstrip("/")
+    elif api_mode == "responses":
+        resolved_url = derive_unity_gateway_url(workspace_client)
+    else:
+        resolved_url = f"{workspace_client.config.host.rstrip('/')}/serving-endpoints"
+    return OpenAI(api_key=token, base_url=resolved_url)
+
+
 @dataclass
 class AgentRunResult:
     """Structured output returned by SpendSqlAgent.ask()."""
 
     mode: AgentMode
+    model: str
     question: str
     answer_summary: str
     primary_number: float | None
@@ -163,12 +223,14 @@ class AgentRunResult:
     total_tokens: int
     prompt_tokens: int
     completion_tokens: int
+    cost_usd: float | None
     elapsed_ms: int
     executed_queries: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "mode": self.mode,
+            "model": self.model,
             "answer_summary": self.answer_summary,
             "primary_number": self.primary_number,
             "primary_entity": self.primary_entity,
@@ -179,18 +241,10 @@ class AgentRunResult:
             "total_tokens": self.total_tokens,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
+            "cost_usd": self.cost_usd,
             "elapsed_ms": self.elapsed_ms,
             "executed_queries": self.executed_queries,
         }
-
-
-def make_openai_client(workspace_client: WorkspaceClient) -> OpenAI:
-    """Create an OpenAI-compatible client pointed at the workspace's Serving Endpoints."""
-    headers = workspace_client.config.authenticate()
-    auth = headers.get("Authorization", "")
-    token = auth.split(" ", 1)[1] if " " in auth else auth
-    base_url = f"{workspace_client.config.host.rstrip('/')}/serving-endpoints"
-    return OpenAI(api_key=token, base_url=base_url)
 
 
 class SpendSqlAgent:
@@ -205,7 +259,12 @@ class SpendSqlAgent:
         sql_client: DatabricksSqlClient,
         metric_view_fqn: str,
         max_turns: int = 8,
-        temperature: float = 0.0,
+        api_mode: ApiMode = "responses",
+        max_output_tokens: int = 1500,
+        temperature: float | None = None,
+        reasoning_effort: str | None = None,
+        input_usd_per_mtok: float | None = None,
+        output_usd_per_mtok: float | None = None,
     ) -> None:
         self.mode = mode
         self.model = model
@@ -213,7 +272,12 @@ class SpendSqlAgent:
         self.sql_client = sql_client
         self.metric_view_fqn = metric_view_fqn
         self.max_turns = max_turns
+        self.api_mode = api_mode
+        self.max_output_tokens = max_output_tokens
         self.temperature = temperature
+        self.reasoning_effort = reasoning_effort
+        self.input_usd_per_mtok = input_usd_per_mtok
+        self.output_usd_per_mtok = output_usd_per_mtok
         self.system_prompt = build_system_prompt(mode, metric_view_fqn=metric_view_fqn)
         self.forbidden_refs = forbidden_references_for_mode(mode, metric_view_fqn=metric_view_fqn)
 
@@ -229,32 +293,40 @@ class SpendSqlAgent:
         }
 
     @mlflow.trace(name="llm_step", span_type=SpanType.LLM)
-    def _call_llm(self, messages: list[dict[str, Any]]) -> Any:
-        return self.openai_client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            tools=SQL_TOOL_SCHEMA,
-            tool_choice="auto",
-            temperature=self.temperature,
-            max_tokens=1500,
-        )
+    def _call_responses(self, items: list[dict[str, Any]]) -> Any:
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "input": items,
+            "tools": RESPONSES_TOOL_SCHEMA,
+            "tool_choice": "auto",
+            "max_output_tokens": self.max_output_tokens,
+        }
+        if self.temperature is not None:
+            kwargs["temperature"] = self.temperature
+        if self.reasoning_effort is not None:
+            kwargs["reasoning"] = {"effort": self.reasoning_effort}
+        return self.openai_client.responses.create(**kwargs)
 
-    @mlflow.trace(name="spend_sql_agent", span_type=SpanType.AGENT)
-    def ask(self, question: str, *, case_id: str | None = None) -> dict[str, Any]:
-        """Answer a single spend question and return a structured result dict."""
-        started = time.perf_counter()
-        span = mlflow.get_current_active_span()
-        if span is not None:
-            span.set_attribute("agent.mode", self.mode)
-            span.set_attribute("agent.model", self.model)
-            if case_id:
-                span.set_attribute("eval.case_id", case_id)
+    @mlflow.trace(name="llm_step", span_type=SpanType.LLM)
+    def _call_chat(self, messages: list[dict[str, Any]]) -> Any:
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "tools": SQL_TOOL_SCHEMA,
+            "tool_choice": "auto",
+            "max_tokens": self.max_output_tokens,
+        }
+        if self.temperature is not None:
+            kwargs["temperature"] = self.temperature
+        if self.reasoning_effort is not None:
+            kwargs["reasoning_effort"] = self.reasoning_effort
+        return self.openai_client.chat.completions.create(**kwargs)
 
-        messages: list[dict[str, Any]] = [
+    def _ask_responses(self, question: str) -> dict[str, Any]:
+        items: list[dict[str, Any]] = [
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": question},
         ]
-
         sql_calls = 0
         sql_errors = 0
         llm_turns = 0
@@ -262,7 +334,6 @@ class SpendSqlAgent:
         completion_tokens = 0
         executed_queries: list[dict[str, Any]] = []
         last_good_sql = ""
-
         answer_summary = ""
         primary_number: float | None = None
         primary_entity: str | None = None
@@ -270,10 +341,137 @@ class SpendSqlAgent:
 
         for turn in range(self.max_turns):
             llm_turns += 1
-            resp = self._call_llm(messages)
-            if resp.usage:
-                prompt_tokens += int(resp.usage.prompt_tokens or 0)
-                completion_tokens += int(resp.usage.completion_tokens or 0)
+            resp = self._call_responses(items)
+            if getattr(resp, "usage", None):
+                prompt_tokens += int(getattr(resp.usage, "input_tokens", 0) or 0)
+                completion_tokens += int(getattr(resp.usage, "output_tokens", 0) or 0)
+
+            output_items = list(getattr(resp, "output", None) or [])
+            tool_calls = [item for item in output_items if getattr(item, "type", None) == "function_call"]
+
+            if not tool_calls:
+                text = (getattr(resp, "output_text", None) or "").strip()
+                if text:
+                    answer_summary = text
+                    items.append({"role": "assistant", "content": text})
+                if turn + 1 < self.max_turns:
+                    items.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                "Please call the `submit_answer` tool with your verified "
+                                "`primary_number`, `primary_entity`, `answer_summary`, and `final_sql`."
+                            ),
+                        }
+                    )
+                    continue
+                break
+
+            submitted = False
+            for tc in tool_calls:
+                items.append(
+                    {
+                        "type": "function_call",
+                        "call_id": tc.call_id,
+                        "name": tc.name,
+                        "arguments": tc.arguments or "{}",
+                    }
+                )
+                try:
+                    args = json.loads(tc.arguments or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+
+                if tc.name == "run_sql":
+                    sql = str(args.get("sql", "")).strip()
+                    sql_calls += 1
+                    tool_out = self._execute_sql_tool(sql)
+                    if tool_out["error"]:
+                        sql_errors += 1
+                    else:
+                        last_good_sql = sql
+                    executed_queries.append(
+                        {
+                            "sql": sql,
+                            "row_count": tool_out["row_count"],
+                            "elapsed_ms": tool_out["elapsed_ms"],
+                            "error": tool_out["error"],
+                        }
+                    )
+                    items.append(
+                        {
+                            "type": "function_call_output",
+                            "call_id": tc.call_id,
+                            "output": tool_out["payload"],
+                        }
+                    )
+                elif tc.name == "submit_answer":
+                    answer_summary = str(args.get("answer_summary") or "").strip()
+                    raw_num = args.get("primary_number")
+                    if raw_num is not None and raw_num != "":
+                        try:
+                            primary_number = float(raw_num)
+                        except (TypeError, ValueError):
+                            primary_number = None
+                    raw_ent = args.get("primary_entity")
+                    primary_entity = str(raw_ent).strip() if raw_ent not in (None, "") else None
+                    final_sql = str(args.get("final_sql") or last_good_sql).strip()
+                    items.append(
+                        {
+                            "type": "function_call_output",
+                            "call_id": tc.call_id,
+                            "output": json.dumps({"status": "accepted"}),
+                        }
+                    )
+                    submitted = True
+                else:
+                    items.append(
+                        {
+                            "type": "function_call_output",
+                            "call_id": tc.call_id,
+                            "output": json.dumps({"error": f"Unknown tool: {tc.name}"}),
+                        }
+                    )
+
+            if submitted:
+                break
+
+        return {
+            "answer_summary": answer_summary,
+            "primary_number": primary_number,
+            "primary_entity": primary_entity,
+            "final_sql": final_sql or last_good_sql,
+            "sql_calls": sql_calls,
+            "sql_errors": sql_errors,
+            "llm_turns": llm_turns,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "executed_queries": executed_queries,
+        }
+
+    def _ask_chat(self, question: str) -> dict[str, Any]:
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": question},
+        ]
+        sql_calls = 0
+        sql_errors = 0
+        llm_turns = 0
+        prompt_tokens = 0
+        completion_tokens = 0
+        executed_queries: list[dict[str, Any]] = []
+        last_good_sql = ""
+        answer_summary = ""
+        primary_number: float | None = None
+        primary_entity: str | None = None
+        final_sql = ""
+
+        for turn in range(self.max_turns):
+            llm_turns += 1
+            resp = self._call_chat(messages)
+            if getattr(resp, "usage", None):
+                prompt_tokens += int(getattr(resp.usage, "prompt_tokens", 0) or 0)
+                completion_tokens += int(getattr(resp.usage, "completion_tokens", 0) or 0)
 
             choice = resp.choices[0]
             msg = choice.message
@@ -295,7 +493,6 @@ class SpendSqlAgent:
             messages.append(assistant_msg)
 
             if not tool_calls:
-                # Model answered in prose without calling submit_answer; nudge once if turns remain.
                 answer_summary = (msg.content or "").strip()
                 if turn + 1 < self.max_turns:
                     messages.append(
@@ -372,21 +569,61 @@ class SpendSqlAgent:
             if submitted:
                 break
 
+        return {
+            "answer_summary": answer_summary,
+            "primary_number": primary_number,
+            "primary_entity": primary_entity,
+            "final_sql": final_sql or last_good_sql,
+            "sql_calls": sql_calls,
+            "sql_errors": sql_errors,
+            "llm_turns": llm_turns,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "executed_queries": executed_queries,
+        }
+
+    @mlflow.trace(name="spend_sql_agent", span_type=SpanType.AGENT)
+    def ask(self, question: str, *, case_id: str | None = None) -> dict[str, Any]:
+        """Answer a single spend question and return a structured result dict."""
+        started = time.perf_counter()
+        span = mlflow.get_current_active_span()
+        if span is not None:
+            span.set_attribute("agent.mode", self.mode)
+            span.set_attribute("agent.model", self.model)
+            span.set_attribute("agent.api_mode", self.api_mode)
+            if case_id:
+                span.set_attribute("eval.case_id", case_id)
+
+        loop_out = self._ask_responses(question) if self.api_mode == "responses" else self._ask_chat(question)
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        prompt_tokens = loop_out["prompt_tokens"]
+        completion_tokens = loop_out["completion_tokens"]
+        cost_usd = compute_cost_usd(
+            self.model,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            input_usd_per_mtok=self.input_usd_per_mtok,
+            output_usd_per_mtok=self.output_usd_per_mtok,
+        )
+        if span is not None and cost_usd is not None:
+            span.set_attribute("agent.cost_usd", cost_usd)
+
         result = AgentRunResult(
             mode=self.mode,
+            model=self.model,
             question=question,
-            answer_summary=answer_summary,
-            primary_number=primary_number,
-            primary_entity=primary_entity,
-            final_sql=final_sql or last_good_sql,
-            sql_calls=sql_calls,
-            sql_errors=sql_errors,
-            llm_turns=llm_turns,
+            answer_summary=loop_out["answer_summary"],
+            primary_number=loop_out["primary_number"],
+            primary_entity=loop_out["primary_entity"],
+            final_sql=loop_out["final_sql"],
+            sql_calls=loop_out["sql_calls"],
+            sql_errors=loop_out["sql_errors"],
+            llm_turns=loop_out["llm_turns"],
             total_tokens=prompt_tokens + completion_tokens,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            cost_usd=cost_usd,
             elapsed_ms=elapsed_ms,
-            executed_queries=executed_queries,
+            executed_queries=loop_out["executed_queries"],
         )
         return result.to_dict()

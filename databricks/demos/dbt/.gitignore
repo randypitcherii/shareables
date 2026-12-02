@@ -12,3 +12,7 @@ package-lock.yml
 
 # local env (keep template.env, ignore the real one)
 .env
+
+# local MLflow runs and scratch eval sweep artifacts
+mlruns/
+evals/metric_views_spend/artifacts/

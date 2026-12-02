@@ -17,4 +17,5 @@ eval = [
     "mlflow>=3.14.0",
     "openai>=1.50.0",
     "databricks-sdk>=0.40.0",
+    "matplotlib>=3.9.0",
 ]

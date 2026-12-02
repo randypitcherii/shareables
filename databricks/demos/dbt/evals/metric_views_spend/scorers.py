@@ -146,6 +146,13 @@ def latency_seconds(outputs: dict[str, Any]) -> float:
     return round(float(outputs.get("elapsed_ms", 0)) / 1000.0, 2)
 
 
+@scorer
+def cost_usd(outputs: dict[str, Any]) -> float:
+    """Estimated USD token spend for the question based on published list pricing (lower is cheaper)."""
+    val = outputs.get("cost_usd")
+    return round(float(val), 8) if val is not None else 0.0
+
+
 # Direction map for mlflow.genai.compare_evaluations(..., greater_is_better=...).
 SCORER_DIRECTIONS: dict[str, bool] = {
     "answer_correct": True,
@@ -156,6 +163,7 @@ SCORER_DIRECTIONS: dict[str, bool] = {
     "sql_error_count": False,
     "llm_turn_count": False,
     "total_tokens": False,
+    "cost_usd": False,
     "latency_seconds": False,
 }
 
@@ -168,5 +176,6 @@ ALL_SCORERS = [
     sql_error_count,
     llm_turn_count,
     total_tokens,
+    cost_usd,
     latency_seconds,
 ]

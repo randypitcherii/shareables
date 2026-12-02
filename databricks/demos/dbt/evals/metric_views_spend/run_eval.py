@@ -6,7 +6,7 @@ Example:
 
 Or directly:
     uv run --extra eval python -m evals.metric_views_spend.run_eval \
-        --model databricks-claude-sonnet-4-6 \
+        --model databricks-claude-sonnet-5-5 \
         --metric-view rpw_prod.metric_views.billing_usage_metrics
 """
 
@@ -23,12 +23,13 @@ import mlflow
 from databricks.sdk import WorkspaceClient
 from mlflow.entities.trace_location import UnityCatalog
 
-from .agent import SpendSqlAgent, make_openai_client
+from .agent import ApiMode, SpendSqlAgent, make_openai_client
 from .benchmark import SPEND_QUESTION_SPECS, build_eval_dataset, default_date_window
-from .scorers import ALL_SCORERS, SCORER_DIRECTIONS
+from .pricing import compute_cost_usd
+from .scorers import ALL_SCORERS, SCORER_DIRECTIONS, entities_match, numbers_match
 from .sql_client import DatabricksSqlClient, resolve_warehouse_id
 
-DEFAULT_MODEL = "databricks-claude-sonnet-4-6"
+DEFAULT_MODEL = "databricks-claude-sonnet-5-5"
 DEFAULT_METRIC_VIEW = "rpw_prod.metric_views.billing_usage_metrics"
 
 
@@ -99,31 +100,37 @@ def format_comparison_markdown(
             p_values[str(row["scorer"])] = f"{pv:.4f}" if pv is not None and pv == pv else "n/a"
 
     display_specs = [
-        ("answer_correct", "Answer accuracy", True),
-        ("numeric_accurate", "Numeric accuracy (<=1% err)", True),
-        ("entity_accurate", "Entity accuracy", True),
-        ("zero_sql_errors", "Zero SQL errors rate", True),
-        ("sql_call_count", "Avg SQL calls / question", False),
-        ("sql_error_count", "Avg SQL errors / question", False),
-        ("llm_turn_count", "Avg LLM turns / question", False),
-        ("total_tokens", "Avg tokens / question", False),
-        ("latency_seconds", "Avg latency (s)", False),
+        ("answer_correct", "Answer accuracy", "pct"),
+        ("numeric_accurate", "Numeric accuracy (<=1% err)", "pct"),
+        ("entity_accurate", "Entity accuracy", "pct"),
+        ("zero_sql_errors", "Zero SQL errors rate", "pct"),
+        ("sql_call_count", "Avg SQL calls / question", "float"),
+        ("sql_error_count", "Avg SQL errors / question", "float"),
+        ("llm_turn_count", "Avg LLM turns / question", "float"),
+        ("total_tokens", "Avg tokens / question", "int"),
+        ("cost_usd", "Avg cost / question (USD)", "usd"),
+        ("latency_seconds", "Avg latency (s)", "float"),
     ]
 
-    for key, label, is_pct in display_specs:
+    for key, label, fmt in display_specs:
         raw_val = raw_metrics.get(f"{key}/mean")
         mv_val = mv_metrics.get(f"{key}/mean")
         if raw_val is None or mv_val is None:
             continue
         delta = mv_val - raw_val
-        if is_pct:
+        if fmt == "pct":
             raw_s = f"{raw_val * 100:.1f}%"
             mv_s = f"{mv_val * 100:.1f}%"
             delta_s = f"{delta * 100:+.1f} pp"
-        elif key == "total_tokens":
+        elif fmt == "int":
             raw_s = f"{raw_val:,.0f}"
             mv_s = f"{mv_val:,.0f}"
             delta_s = f"{delta:+,.0f}"
+        elif fmt == "usd":
+            raw_s = f"${raw_val:.4f}"
+            mv_s = f"${mv_val:.4f}"
+            pct = (delta / raw_val * 100.0) if raw_val > 0 else 0.0
+            delta_s = f"${delta:+.4f} ({pct:+.0f}%)"
         else:
             raw_s = f"{raw_val:.2f}"
             mv_s = f"{mv_val:.2f}"
@@ -208,8 +215,11 @@ def _extract_per_case_rows(
     eval_data: list[dict[str, Any]],
     raw_df: Any,
     mv_df: Any,
+    *,
+    raw_outputs: dict[str, dict[str, Any]] | None = None,
+    mv_outputs: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Align per-case results from both evaluation DataFrames by case_id."""
+    """Align per-case results from both evaluation DataFrames (with in-memory fallback for async trace lag)."""
 
     def _index(df: Any) -> dict[str, dict[str, Any]]:
         indexed: dict[str, dict[str, Any]] = {}
@@ -235,16 +245,28 @@ def _extract_per_case_rows(
         exp = item["expectations"]
         r = raw_map.get(cid, {})
         m = mv_map.get(cid, {})
-        r_resp = r.get("response", {})
-        m_resp = m.get("response", {})
+        r_resp = r.get("response") or (raw_outputs or {}).get(cid, {})
+        m_resp = m.get("response") or (mv_outputs or {}).get(cid, {})
+
+        def _score_fallback(entry: dict[str, Any], resp: dict[str, Any]) -> bool:
+            if "correct" in entry:
+                return bool(entry["correct"])
+            num_ok, _ = numbers_match(
+                resp.get("primary_number"),
+                exp.get("expected_number"),
+                rel_tol=float(exp.get("tolerance_rel", 0.01)),
+            )
+            ent_ok = entities_match(resp.get("primary_entity"), exp.get("expected_entity"))
+            return bool(num_ok and ent_ok)
+
         rows.append(
             {
                 "case_id": cid,
                 "category": exp["category"],
                 "expected_entity": exp.get("expected_entity"),
                 "expected_number": exp.get("expected_number"),
-                "raw_correct": bool(r.get("correct", False)),
-                "mv_correct": bool(m.get("correct", False)),
+                "raw_correct": _score_fallback(r, r_resp),
+                "mv_correct": _score_fallback(m, m_resp),
                 "raw_answer": _compact_answer(r_resp),
                 "mv_answer": _compact_answer(m_resp),
                 "raw_sql_calls": int(r_resp.get("sql_calls", 0)),
@@ -254,6 +276,257 @@ def _extract_per_case_rows(
             }
         )
     return rows
+
+
+def build_case_record(
+    *,
+    model: str,
+    item: dict[str, Any],
+    output: dict[str, Any],
+    input_usd_per_mtok: float | None = None,
+    output_usd_per_mtok: float | None = None,
+) -> dict[str, Any]:
+    """Build one complete, authoritative per-case metrics record from an in-memory agent output."""
+    cid = item["inputs"]["case_id"]
+    exp = item["expectations"]
+    rel_tol = float(exp.get("tolerance_rel", 0.01))
+    num_ok, _ = numbers_match(output.get("primary_number"), exp.get("expected_number"), rel_tol=rel_tol)
+    ent_ok = entities_match(output.get("primary_entity"), exp.get("expected_entity"))
+    pt = int(output.get("prompt_tokens", 0))
+    ct = int(output.get("completion_tokens", 0))
+    cost = output.get("cost_usd")
+    if cost is None:
+        cost = compute_cost_usd(
+            model,
+            prompt_tokens=pt,
+            completion_tokens=ct,
+            input_usd_per_mtok=input_usd_per_mtok,
+            output_usd_per_mtok=output_usd_per_mtok,
+        )
+    return {
+        "case_id": cid,
+        "category": exp["category"],
+        "answer_correct": bool(num_ok and ent_ok),
+        "numeric_accurate": bool(num_ok),
+        "entity_accurate": bool(ent_ok),
+        "expected_number": exp.get("expected_number"),
+        "expected_entity": exp.get("expected_entity"),
+        "primary_number": output.get("primary_number"),
+        "primary_entity": output.get("primary_entity"),
+        "prompt_tokens": pt,
+        "completion_tokens": ct,
+        "total_tokens": pt + ct,
+        "cost_usd": round(float(cost), 8) if cost is not None else 0.0,
+        "sql_calls": int(output.get("sql_calls", 0)),
+        "sql_errors": int(output.get("sql_errors", 0)),
+        "llm_turns": int(output.get("llm_turns", 0)),
+        "latency_s": round(int(output.get("elapsed_ms", 0)) / 1000.0, 3),
+    }
+
+
+def summarize_cases(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute exact run-level summary statistics across a list of case records."""
+    n = len(cases)
+    if n == 0:
+        return {"n_questions": 0, "n_correct": 0, "accuracy": 0.0}
+    n_ok = sum(1 for c in cases if c["answer_correct"])
+    return {
+        "n_questions": n,
+        "n_correct": n_ok,
+        "accuracy": n_ok / n,
+        "mean_cost_usd": sum(c["cost_usd"] for c in cases) / n,
+        "suite_cost_usd": sum(c["cost_usd"] for c in cases),
+        "mean_total_tokens": sum(c["total_tokens"] for c in cases) / n,
+        "suite_prompt_tokens": sum(c["prompt_tokens"] for c in cases),
+        "suite_completion_tokens": sum(c["completion_tokens"] for c in cases),
+        "mean_sql_calls": sum(c["sql_calls"] for c in cases) / n,
+        "suite_sql_errors": sum(c["sql_errors"] for c in cases),
+        "mean_llm_turns": sum(c["llm_turns"] for c in cases) / n,
+        "mean_latency_s": sum(c["latency_s"] for c in cases) / n,
+    }
+
+
+def run_model_evaluation(
+    *,
+    model: str,
+    eval_data: list[dict[str, Any]],
+    openai_client: Any,
+    sql_client: DatabricksSqlClient,
+    metric_view_fqn: str,
+    start_date: str,
+    end_date: str,
+    max_turns: int = 8,
+    api_mode: ApiMode = "responses",
+    temperature: float | None = None,
+    reasoning_effort: str | None = None,
+    input_usd_per_mtok: float | None = None,
+    output_usd_per_mtok: float | None = None,
+) -> dict[str, Any]:
+    """Run baseline (raw_system_tables) vs candidate (metric_views) evaluation for one model."""
+    raw_agent = SpendSqlAgent(
+        mode="raw_system_tables",
+        model=model,
+        openai_client=openai_client,
+        sql_client=sql_client,
+        metric_view_fqn=metric_view_fqn,
+        max_turns=max_turns,
+        api_mode=api_mode,
+        temperature=temperature,
+        reasoning_effort=reasoning_effort,
+        input_usd_per_mtok=input_usd_per_mtok,
+        output_usd_per_mtok=output_usd_per_mtok,
+    )
+    mv_agent = SpendSqlAgent(
+        mode="metric_views",
+        model=model,
+        openai_client=openai_client,
+        sql_client=sql_client,
+        metric_view_fqn=metric_view_fqn,
+        max_turns=max_turns,
+        api_mode=api_mode,
+        temperature=temperature,
+        reasoning_effort=reasoning_effort,
+        input_usd_per_mtok=input_usd_per_mtok,
+        output_usd_per_mtok=output_usd_per_mtok,
+    )
+
+    common_params: dict[str, Any] = {
+        "model": model,
+        "api_mode": api_mode,
+        "metric_view": metric_view_fqn,
+        "start_date": start_date,
+        "end_date": end_date,
+        "question_count": len(eval_data),
+        "max_turns": max_turns,
+    }
+    if reasoning_effort is not None:
+        common_params["reasoning_effort"] = reasoning_effort
+
+    raw_outputs: dict[str, dict[str, Any]] = {}
+    mv_outputs: dict[str, dict[str, Any]] = {}
+
+    def _raw_predict(case_id: str, question: str) -> dict[str, Any]:
+        out = raw_agent.ask(question, case_id=case_id)
+        raw_outputs[case_id] = out
+        return out
+
+    def _mv_predict(case_id: str, question: str) -> dict[str, Any]:
+        out = mv_agent.ask(question, case_id=case_id)
+        mv_outputs[case_id] = out
+        return out
+
+    print(f"\n--- Evaluating baseline: raw_system_tables ({model}) ---", flush=True)
+    with mlflow.start_run(run_name=f"raw_system_tables__{model}") as raw_run:
+        mlflow.log_params({**common_params, "mode": "raw_system_tables"})
+        raw_result = mlflow.genai.evaluate(
+            data=eval_data,
+            predict_fn=_raw_predict,
+            scorers=ALL_SCORERS,
+        )
+        raw_run_id = raw_run.info.run_id
+
+    print(f"\n--- Evaluating candidate: metric_views ({model}) ---", flush=True)
+    with mlflow.start_run(run_name=f"metric_views__{model}") as mv_run:
+        mlflow.log_params({**common_params, "mode": "metric_views"})
+        mv_result = mlflow.genai.evaluate(
+            data=eval_data,
+            predict_fn=_mv_predict,
+            scorers=ALL_SCORERS,
+        )
+        mv_run_id = mv_run.info.run_id
+
+    mlflow.flush_trace_async_logging()
+
+    comparison_df = None
+    try:
+        comparison = mlflow.genai.compare_evaluations(
+            candidate_run_id=mv_run_id,
+            baseline_run_id=raw_run_id,
+            greater_is_better=SCORER_DIRECTIONS,
+        )
+        comparison_df = comparison.summary()
+    except Exception as exc:  # noqa: BLE001 - still emit summary if statistical compare fails
+        print(f"Warning: mlflow.genai.compare_evaluations failed: {exc}", file=sys.stderr)
+
+    per_case_rows = _extract_per_case_rows(
+        eval_data,
+        raw_result.result_df,
+        mv_result.result_df,
+        raw_outputs=raw_outputs,
+        mv_outputs=mv_outputs,
+    )
+    report = format_comparison_markdown(
+        model=model,
+        metric_view_fqn=metric_view_fqn,
+        start_date=start_date,
+        end_date=end_date,
+        raw_metrics=raw_result.metrics,
+        mv_metrics=mv_result.metrics,
+        comparison_df=comparison_df,
+        per_case_rows=per_case_rows,
+    )
+
+    raw_cases = [
+        build_case_record(
+            model=model,
+            item=item,
+            output=raw_outputs.get(item["inputs"]["case_id"], {}),
+            input_usd_per_mtok=input_usd_per_mtok,
+            output_usd_per_mtok=output_usd_per_mtok,
+        )
+        for item in eval_data
+    ]
+    mv_cases = [
+        build_case_record(
+            model=model,
+            item=item,
+            output=mv_outputs.get(item["inputs"]["case_id"], {}),
+            input_usd_per_mtok=input_usd_per_mtok,
+            output_usd_per_mtok=output_usd_per_mtok,
+        )
+        for item in eval_data
+    ]
+
+    summary_payload = {
+        "model": model,
+        "api_mode": api_mode,
+        "metric_view": metric_view_fqn,
+        "start_date": start_date,
+        "end_date": end_date,
+        "baseline_run_id": raw_run_id,
+        "candidate_run_id": mv_run_id,
+        "raw_metrics": raw_result.metrics,
+        "metric_view_metrics": mv_result.metrics,
+        "per_case": per_case_rows,
+        "runs": {
+            "raw_system_tables": {
+                "run_id": raw_run_id,
+                "mode": "raw_system_tables",
+                "summary": summarize_cases(raw_cases),
+                "cases": raw_cases,
+            },
+            "metric_views": {
+                "run_id": mv_run_id,
+                "mode": "metric_views",
+                "summary": summarize_cases(mv_cases),
+                "cases": mv_cases,
+            },
+        },
+    }
+
+    try:
+        with mlflow.start_run(run_id=mv_run_id):
+            mlflow.log_text(report, "comparison_report.md")
+            mlflow.log_text(json.dumps(summary_payload, indent=2), "comparison_summary.json")
+    except Exception as exc:  # noqa: BLE001
+        print(f"Warning: could not attach comparison artifacts to run: {exc}", file=sys.stderr)
+
+    return {
+        "report": report,
+        "summary": summary_payload,
+        "raw_run_id": raw_run_id,
+        "mv_run_id": mv_run_id,
+    }
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -269,7 +542,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--model",
         default=os.environ.get("EVAL_MODEL", DEFAULT_MODEL),
-        help=f"Databricks Foundation Model Serving endpoint (default: {DEFAULT_MODEL}).",
+        help=f"Databricks Unity Gateway / Foundation Model name (default: {DEFAULT_MODEL}).",
+    )
+    parser.add_argument(
+        "--api-mode",
+        choices=("responses", "chat"),
+        default=os.environ.get("EVAL_API_MODE", "responses"),
+        help="API protocol: 'responses' via Unity Gateway (default) or legacy 'chat' completions.",
+    )
+    parser.add_argument(
+        "--base-url",
+        default=os.environ.get("EVAL_BASE_URL"),
+        help="Optional explicit OpenAI-compatible base URL (defaults to workspace Unity Gateway).",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="Optional sampling temperature (omitted by default so models that forbid it succeed).",
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        default=None,
+        help="Optional reasoning effort passed to reasoning-capable models (e.g. low, medium).",
     )
     parser.add_argument(
         "--metric-view",
@@ -330,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     ws = WorkspaceClient(profile=args.profile) if args.profile else WorkspaceClient()
     warehouse_id = resolve_warehouse_id(ws, args.warehouse_id)
     sql_client = DatabricksSqlClient(ws, warehouse_id)
-    openai_client = make_openai_client(ws)
+    openai_client = make_openai_client(ws, api_mode=args.api_mode, base_url=args.base_url)
 
     start_date, end_date = (
         (args.start_date, args.end_date)
@@ -340,7 +635,8 @@ def main(argv: list[str] | None = None) -> int:
     specs = SPEND_QUESTION_SPECS[: args.limit] if args.limit else SPEND_QUESTION_SPECS
 
     print(f"Warehouse:   {warehouse_id}")
-    print(f"Model:       {args.model}")
+    print(f"Model:       {args.model} (api_mode={args.api_mode})")
+    print(f"Base URL:    {openai_client.base_url}")
     print(f"Metric view: {args.metric_view}")
     print(f"Window:      {start_date} .. {end_date} ({len(specs)} specs)")
     print("Computing live ground truth against workspace...", flush=True)
@@ -365,80 +661,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"MLflow experiment: {exp_name} (id={exp_id})")
 
-    raw_agent = SpendSqlAgent(
-        mode="raw_system_tables",
+    outcome = run_model_evaluation(
         model=args.model,
+        eval_data=eval_data,
         openai_client=openai_client,
         sql_client=sql_client,
-        metric_view_fqn=args.metric_view,
-        max_turns=args.max_turns,
-    )
-    mv_agent = SpendSqlAgent(
-        mode="metric_views",
-        model=args.model,
-        openai_client=openai_client,
-        sql_client=sql_client,
-        metric_view_fqn=args.metric_view,
-        max_turns=args.max_turns,
-    )
-
-    common_params = {
-        "model": args.model,
-        "metric_view": args.metric_view,
-        "start_date": start_date,
-        "end_date": end_date,
-        "question_count": len(eval_data),
-        "max_turns": args.max_turns,
-    }
-
-    print("\n--- Evaluating baseline: raw_system_tables ---")
-    with mlflow.start_run(run_name=f"raw_system_tables__{args.model}") as raw_run:
-        mlflow.log_params({**common_params, "mode": "raw_system_tables"})
-        raw_result = mlflow.genai.evaluate(
-            data=eval_data,
-            predict_fn=lambda case_id, question: raw_agent.ask(question, case_id=case_id),
-            scorers=ALL_SCORERS,
-        )
-        raw_run_id = raw_run.info.run_id
-
-    print("\n--- Evaluating candidate: metric_views ---")
-    with mlflow.start_run(run_name=f"metric_views__{args.model}") as mv_run:
-        mlflow.log_params({**common_params, "mode": "metric_views"})
-        mv_result = mlflow.genai.evaluate(
-            data=eval_data,
-            predict_fn=lambda case_id, question: mv_agent.ask(question, case_id=case_id),
-            scorers=ALL_SCORERS,
-        )
-        mv_run_id = mv_run.info.run_id
-
-    mlflow.flush_trace_async_logging()
-
-    comparison_df = None
-    try:
-        comparison = mlflow.genai.compare_evaluations(
-            candidate_run_id=mv_run_id,
-            baseline_run_id=raw_run_id,
-            greater_is_better=SCORER_DIRECTIONS,
-        )
-        comparison_df = comparison.summary()
-    except Exception as exc:  # noqa: BLE001 - still emit summary if statistical compare fails
-        print(f"Warning: mlflow.genai.compare_evaluations failed: {exc}", file=sys.stderr)
-
-    per_case_rows = _extract_per_case_rows(eval_data, raw_result.result_df, mv_result.result_df)
-    report = format_comparison_markdown(
-        model=args.model,
         metric_view_fqn=args.metric_view,
         start_date=start_date,
         end_date=end_date,
-        raw_metrics=raw_result.metrics,
-        mv_metrics=mv_result.metrics,
-        comparison_df=comparison_df,
-        per_case_rows=per_case_rows,
+        max_turns=args.max_turns,
+        api_mode=args.api_mode,
+        temperature=args.temperature,
+        reasoning_effort=args.reasoning_effort,
     )
 
-    print("\n" + report)
-    print(f"Baseline run ID (raw_system_tables): {raw_run_id}")
-    print(f"Candidate run ID (metric_views):     {mv_run_id}")
+    print("\n" + outcome["report"])
+    print(f"Baseline run ID (raw_system_tables): {outcome['raw_run_id']}")
+    print(f"Candidate run ID (metric_views):     {outcome['mv_run_id']}")
 
     host = ws.config.host.rstrip("/")
     if not args.local_tracking_uri:
@@ -447,27 +686,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.report_path:
         out_path = Path(args.report_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(report)
+        out_path.write_text(outcome["report"])
         print(f"Wrote Markdown report to {out_path}")
-
-    # Persist machine-readable summary alongside the candidate run as an artifact when possible.
-    summary_payload = {
-        "model": args.model,
-        "metric_view": args.metric_view,
-        "start_date": start_date,
-        "end_date": end_date,
-        "baseline_run_id": raw_run_id,
-        "candidate_run_id": mv_run_id,
-        "raw_metrics": raw_result.metrics,
-        "metric_view_metrics": mv_result.metrics,
-        "per_case": per_case_rows,
-    }
-    try:
-        with mlflow.start_run(run_id=mv_run_id):
-            mlflow.log_text(report, "comparison_report.md")
-            mlflow.log_text(json.dumps(summary_payload, indent=2), "comparison_summary.json")
-    except Exception as exc:  # noqa: BLE001
-        print(f"Warning: could not attach comparison artifacts to run: {exc}", file=sys.stderr)
 
     return 0
 
