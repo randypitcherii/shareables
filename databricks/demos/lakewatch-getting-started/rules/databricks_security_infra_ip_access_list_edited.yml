@@ -1,0 +1,43 @@
+rule_name: databricks_security_infra_ip_access_list_edited
+description: An IP access list was edited (updateIpAccessList). Real-time awareness that the inbound control changed; whether the edit actually widened access is confirmed by databricks_security_infra_ip_access_list_scope_change from the periodic list snapshot.
+severity: Low
+category: Behavioral
+fidelity: FIDELITY_INVESTIGATIVE
+objective: >
+  Restricted inbound access is the control that contained recent credential-theft attacks. The audit event for a
+  list edit does not carry the address list, so this is a real-time signal that the control was touched and whose
+  intent should be confirmed. The scope-change signal (from the periodic snapshot) reports whether it widened, so
+  a transient open-then-revert still shows here as an edit even if the snapshot diff later nets to no change.
+runbook: >
+  Confirm the edit with the actor and a change ticket, and check the current list contents and the
+  databricks_security_infra_ip_access_list_scope_change finding. If unapproved, restore the list, revoke the
+  actor's sessions and tokens, and review activity from new IPs.
+schedule:
+  at_least_every: 15m
+batch:
+  sql:
+    query: |
+      SELECT event_time, workspace_id, user_identity.email AS actor, source_ip_address AS src_ip,
+             to_json(request_params) AS request
+      FROM system.access.audit
+      WHERE IN_TIMERANGE(event_time)
+        AND response.status_code = 200
+        AND action_name = 'updateIpAccessList'
+        -- Tune: exclude approved automation, e.g. AND user_identity.email NOT IN ('<terraform-sp-app-id>')
+output:
+  event_time_column: event_time
+  summary: "IP access list edited by {actor} in workspace {workspace_id}"
+  context:
+    workspace_id: "{workspace_id}"
+    actor: "{actor}"
+    src_ip: "{src_ip}"
+    request: "{request}"
+deduplication: DEDUPLICATION_DEFAULT
+deduplication_time_window: automatic
+mitre:
+  - taxonomy: Enterprise
+    tactic: Defense Evasion
+    technique_id: T1562
+    technique: Impair Defenses
+    sub_technique_id: T1562.007
+    sub_technique: Disable or Modify Cloud Firewall

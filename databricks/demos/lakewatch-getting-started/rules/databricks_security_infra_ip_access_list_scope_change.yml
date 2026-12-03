@@ -1,0 +1,43 @@
+rule_name: databricks_security_infra_ip_access_list_scope_change
+description: An IP access list was disabled or widened (a wildcard or broad CIDR appeared), detected by diffing successive snapshots of the list definitions. This is the content-level confirmation the audit event cannot give, because an edit event does not carry the addresses.
+severity: High
+category: Static Signature
+fidelity: FIDELITY_HIGH
+objective: >
+  Restricted inbound access is the control that contained recent credential-theft attacks. This confirms whether a
+  list edit actually weakened the control (disabled a list, or added a wildcard or broad /16-or-shorter range),
+  which the real-time edit signal cannot judge. The detection latency is the snapshot capture cadence, so a change
+  that is reverted between two captures shows only as an edit, not here.
+runbook: >
+  Confirm the change with the actor (see the matching databricks_security_infra_ip_access_list_edited finding) and
+  a change ticket. If unapproved, restore the list, revoke the actor's sessions and tokens, and review activity from
+  new IPs since the change.
+schedule:
+  at_least_every: 1h
+timerange:
+  extend_lookback: 26h
+batch:
+  sql:
+    query: |
+      SELECT event_time, workspace_id, list_id, label, list_type, change_type,
+             prev_enabled, cur_enabled, prev_addresses, cur_addresses
+      FROM ${catalog}.${schema}.rpw_ip_access_list_changes
+      WHERE IN_TIMERANGE(event_time) AND change_type IN ('disabled', 'widened')
+output:
+  event_time_column: event_time
+  summary: "IP access list {change_type}: {label} ({list_id}) in workspace {workspace_id}"
+  context:
+    workspace_id: "{workspace_id}"
+    list_id: "{list_id}"
+    label: "{label}"
+    change_type: "{change_type}"
+    cur_addresses: "{cur_addresses}"
+deduplication: DEDUPLICATION_ENABLED
+deduplication_time_window: 7 days
+mitre:
+  - taxonomy: Enterprise
+    tactic: Defense Evasion
+    technique_id: T1562
+    technique: Impair Defenses
+    sub_technique_id: T1562.007
+    sub_technique: Disable or Modify Cloud Firewall

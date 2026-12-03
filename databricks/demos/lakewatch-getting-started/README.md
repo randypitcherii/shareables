@@ -42,8 +42,8 @@ is idempotent, so re-running it is always safe.
 | Dashboard | **Databricks Security Infrastructure** |
 | Catalog (only if Lakewatch is not set up yet) | `rpw_lakewatch` |
 | Lakewatch folder (schema) | `<catalog>.rpw_databricks_security_infra` |
-| Tables and views | `rpw_security_infra_findings`, `rpw_security_infra_latest`, `rpw_security_infra_changes` |
-| Lakewatch rules (on in `prod`, off in `dev`) | the 7 `databricks_security_infra_*` rules listed below |
+| Tables and views | `rpw_security_infra_findings`, `rpw_security_infra_latest`, `rpw_security_infra_changes`, `rpw_ip_access_list_snapshots`, `rpw_ip_access_list_changes`, `rpw_ip_geo` (empty by default) |
+| Lakewatch rules (on in `prod`, off in `dev`) | the 9 `databricks_security_infra_*` rules listed below |
 
 ### Security infrastructure checks (`rpw_security_infra_findings`)
 
@@ -66,12 +66,25 @@ cover every workspace in the account that the run-as identity can see in
 | Rule | Detects |
 | --- | --- |
 | `databricks_security_infra_credential_use_from_denied_ip` | A credential is used from an IP address that your IP access lists rejected. |
-| `databricks_security_infra_service_principal_new_source_ip` | A service principal authenticates from an IP address not seen in its baseline. |
-| `databricks_security_infra_ip_access_list_weakened` | An IP access list is deleted, disabled, or widened. |
+| `databricks_security_infra_service_principal_new_source_ip` | A service principal authenticates from an IP address whose /24 subnet is not in its baseline. |
+| `databricks_security_infra_ip_access_list_weakened` | An IP access list is deleted, or IP access lists are disabled via the workspace setting. |
+| `databricks_security_infra_ip_access_list_edited` | An IP access list is edited (real-time awareness; the scope-change signal confirms whether it widened). |
+| `databricks_security_infra_ip_access_list_scope_change` | An IP access list is disabled or widened, confirmed by diffing periodic snapshots of the list definitions. |
 | `databricks_security_infra_restrict_workspace_admins_disabled` | The restrict-workspace-admins setting is relaxed. |
 | `databricks_security_infra_pat_created_long_lived` | A personal access token is created with no expiry or a lifetime over 90 days. |
 | `databricks_security_infra_control_regressed` | An essential control that passed is now failing. |
 | `databricks_security_infra_control_failing` | An essential control is still failing (a weekly reminder). |
+
+#### Optional: IP geolocation / ASN enrichment
+
+The service-principal new-IP rule left-joins a table named `rpw_ip_geo` that the bundle
+creates **empty**. Left empty, the rule runs subnet-only and nothing changes. To enrich
+its findings with the source **country** and **ASN** (and a `geo_note` of `outside_us` or
+`hosting_asn`, the pattern of stolen-credential replay), populate `rpw_ip_geo` from an IP
+geolocation dataset you add in your own workspace, for example from Databricks Marketplace
+or a CC-BY feed such as DB-IP Lite. We do not ship the dataset; licensing and refresh stay
+with the provider you choose. Expected columns (inclusive IPv4 integer ranges):
+`start_ip_int BIGINT, end_ip_int BIGINT, country STRING, asn STRING, asn_org STRING, is_hosting BOOLEAN`.
 
 ## Prerequisites
 
