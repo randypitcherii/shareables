@@ -1,5 +1,5 @@
 rule_name: databricks_security_infra_service_principal_new_source_ip
-description: A service principal authenticated successfully from a source IP not seen for it in the prior 30 days.
+description: A service principal authenticated successfully from a source IP whose /24 subnet was not seen for it in the prior 30 days. If the optional rpw_ip_geo table is populated, the finding also carries the source country and ASN and a geo_note (outside_us / hosting_asn).
 severity: Medium
 category: Behavioral
 fidelity: FIDELITY_INVESTIGATIVE
@@ -15,7 +15,15 @@ batch:
   sql:
     query: |
       WITH cur AS (
-        SELECT event_time, workspace_id, user_identity.email AS principal, source_ip_address AS src_ip, action_name, user_agent
+        SELECT event_time, workspace_id, user_identity.email AS principal, source_ip_address AS src_ip, action_name, user_agent,
+               CASE WHEN source_ip_address LIKE '%:%' THEN source_ip_address
+                    ELSE substring_index(source_ip_address, '.', 3) END AS net24,
+               -- IPv4 as a 32-bit integer for the optional geo range join (NULL for IPv6); mirrors geo.ipv4_to_int.
+               CASE WHEN source_ip_address LIKE '%:%' OR size(split(source_ip_address, '\\.')) <> 4 THEN NULL
+                    ELSE cast(split(source_ip_address, '\\.')[0] AS BIGINT) * 16777216
+                       + cast(split(source_ip_address, '\\.')[1] AS BIGINT) * 65536
+                       + cast(split(source_ip_address, '\\.')[2] AS BIGINT) * 256
+                       + cast(split(source_ip_address, '\\.')[3] AS BIGINT) END AS ip_int
         FROM system.access.audit
         WHERE IN_TIMERANGE(event_time)
           AND action_name IN ('tokenLogin', 'oidcTokenAuthorization', 'mintOAuthToken')
@@ -24,18 +32,40 @@ batch:
           AND source_ip_address IS NOT NULL AND source_ip_address <> ''
       ),
       base AS (
-        SELECT DISTINCT user_identity.email AS principal, source_ip_address AS src_ip
+        SELECT DISTINCT user_identity.email AS principal,
+               CASE WHEN source_ip_address LIKE '%:%' THEN source_ip_address
+                    ELSE substring_index(source_ip_address, '.', 3) END AS net24
         FROM system.access.audit
         WHERE event_date >= current_date() - 31 AND event_time < (SELECT min(event_time) FROM cur)
           AND user_identity.email IN (SELECT principal FROM cur)
       ),
-      known AS (SELECT DISTINCT principal FROM base)
-      SELECT min(c.event_time) AS event_time, c.workspace_id, c.principal, c.src_ip,
-             count(*) AS auth_events, collect_set(c.action_name) AS actions, any_value(c.user_agent) AS user_agent
-      FROM cur c
-      JOIN known k ON c.principal = k.principal
-      LEFT ANTI JOIN base b ON c.principal = b.principal AND c.src_ip = b.src_ip
-      GROUP BY c.workspace_id, c.principal, c.src_ip
+      known AS (SELECT DISTINCT principal FROM base),
+      -- Noise reduction: alert only when the principal has an established 30-day baseline AND the new IP's
+      -- /24 subnet has never been seen for it. A new address inside a known /24 (NAT/DHCP rotation on the
+      -- same infrastructure) is suppressed, instead of the old any-new-IP match.
+      alerts AS (
+        SELECT min(c.event_time) AS event_time, c.workspace_id, c.principal, c.src_ip,
+               max(c.ip_int) AS ip_int,
+               count(*) AS auth_events, collect_set(c.action_name) AS actions, any_value(c.user_agent) AS user_agent
+        FROM cur c
+        JOIN known k ON c.principal = k.principal
+        LEFT ANTI JOIN base b ON c.principal = b.principal AND c.net24 = b.net24
+        -- Tune: AND c.net24 NOT IN ('10.0.0', '192.168.1')  -- approved egress /24s
+        GROUP BY c.workspace_id, c.principal, c.src_ip
+      )
+      -- Optional geo/ASN enrichment: left join the rpw_ip_geo table the bundle creates. It is empty by
+      -- default (so country/asn stay NULL and this adds nothing), and a customer activates it by populating
+      -- it from a geo dataset in their workspace. geo_note mirrors geo.geo_note. The alert set is unchanged;
+      -- geo only adds triage context and a flag, so it never suppresses or breaks the subnet detection.
+      SELECT a.event_time, a.workspace_id, a.principal, a.src_ip, a.auth_events, a.actions, a.user_agent,
+             g.country, g.asn,
+             CASE WHEN g.country IS NULL THEN NULL
+                  WHEN upper(g.country) <> 'US' THEN 'outside_us'
+                  WHEN g.is_hosting THEN 'hosting_asn'
+                  ELSE 'expected' END AS geo_note
+      FROM alerts a
+      LEFT JOIN ${catalog}.${schema}.rpw_ip_geo g
+        ON a.ip_int IS NOT NULL AND a.ip_int BETWEEN g.start_ip_int AND g.end_ip_int
 output:
   event_time_column: event_time
   summary: "Service principal {principal} authenticated from new IP {src_ip}"
@@ -44,6 +74,9 @@ output:
     principal: "{principal}"
     src_ip: "{src_ip}"
     user_agent: "{user_agent}"
+    country: "{country}"
+    asn: "{asn}"
+    geo_note: "{geo_note}"
 deduplication: DEDUPLICATION_ENABLED
 deduplication_time_window: 7 days
 mitre:

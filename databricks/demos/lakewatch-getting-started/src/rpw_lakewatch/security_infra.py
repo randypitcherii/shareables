@@ -256,4 +256,15 @@ def collect(spark, w, catalog: str, schema: str, long_running_days: int, max_tok
     for r in rows:
         by_control.setdefault(r[2], {}).setdefault(r[6], 0)
         by_control[r[2]][r[6]] += 1
-    return {"rows": len(rows), "by_control": by_control}
+    # Ensure the optional geo table exists (empty = geo disabled) so the service-principal rule can
+    # always left-join it; the customer activates geo by populating it.
+    from . import geo
+    geo.ensure_geo_table(spark, catalog, schema)
+    # Snapshot this workspace's IP access list definitions (write-on-change) so the scope-change rule
+    # can tell whether an edit actually disabled or widened a list. The tables are created reliably
+    # first (so the deferred scope-change rule always finds its table), then the API read/diff/write
+    # is best-effort and never fails the run.
+    from . import ip_access_list_snapshot
+    ip_access_list_snapshot.ensure_tables(spark, catalog, schema)
+    snapshot = ip_access_list_snapshot.capture(spark, w, catalog, schema)
+    return {"rows": len(rows), "by_control": by_control, "ip_access_list_snapshot": snapshot}

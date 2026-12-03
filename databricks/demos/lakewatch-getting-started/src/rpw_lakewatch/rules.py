@@ -56,9 +56,11 @@ def upsert(w: WorkspaceClient, spec: dict) -> dict:
     return {"rule": spec["rule_name"], "action": "created", "name": out.name}
 
 
-def uses_findings_tables(spec: dict) -> bool:
-    """Rules over the bundle's security infrastructure tables must wait for the first snapshot."""
-    return "rpw_security_infra_" in str(spec.get("batch", {}).get("sql", {}).get("query", ""))
+def uses_bundle_output_tables(spec: dict) -> bool:
+    """Rules over tables this bundle writes (the security-infra snapshot and the IP access list
+    snapshot) must register after the first write, so they are registered last."""
+    q = str(spec.get("batch", {}).get("sql", {}).get("query", ""))
+    return "rpw_security_infra_" in q or "rpw_ip_access_list_" in q or "rpw_ip_geo" in q
 
 
 def register_all(w: WorkspaceClient, rules_dir: str, catalog: str, schema: str, warehouse_id: str,

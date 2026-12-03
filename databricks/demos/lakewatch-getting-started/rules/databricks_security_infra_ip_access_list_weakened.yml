@@ -1,5 +1,5 @@
 rule_name: databricks_security_infra_ip_access_list_weakened
-description: IP access lists were disabled, deleted, or edited in a workspace.
+description: An IP access list was deleted, or IP access lists were disabled via the workspace setting. Whether an edit actually widened access is reported by databricks_security_infra_ip_access_list_scope_change (from the periodic list snapshot), because the audit event for an edit does not carry the address list.
 severity: High
 category: Static Signature
 fidelity: FIDELITY_HIGH
@@ -21,11 +21,23 @@ batch:
         AND response.status_code = 200
         -- Tune: exclude approved automation, e.g. AND user_identity.email NOT IN ('<terraform-sp-app-id>')
         AND (
-          action_name IN ('deleteIpAccessList', 'updateIpAccessList')
+          -- Unambiguous weakening, both read straight from the audit event.
+          action_name = 'deleteIpAccessList'
+          -- Disabling IP access lists via the workspace setting. workspaceConfEdit batches several
+          -- settings into comma-joined key and value lists (confirmed against real audit rows), so we
+          -- zip the keys to their values and look for enableIpAccessLists set to false, rather than
+          -- matching the whole field (the old equality check never fired on a real multi-setting edit).
+          -- arrays_zip pads a short array with NULL and trim tolerates "key, value" spacing, so this is
+          -- order-, length-, and whitespace-safe and never throws (unlike element_at at index 0).
           OR (action_name = 'workspaceConfEdit'
-              AND request_params.workspaceConfKeys = 'enableIpAccessLists'
-              AND lower(request_params.workspaceConfValues) = 'false')
+              AND exists(
+                arrays_zip(split(request_params.workspaceConfKeys, ','), split(request_params.workspaceConfValues, ',')),
+                x -> trim(x['0']) = 'enableIpAccessLists' AND lower(trim(x['1'])) = 'false'))
         )
+        -- Note: a list EDIT (updateIpAccessList) is handled by databricks_security_infra_ip_access_list_edited
+        -- (real-time awareness) and is confirmed as a real widening by ..._ip_access_list_scope_change
+        -- (snapshot diff). The audit event for an edit carries only the list id and actor, not the addresses
+        -- (confirmed on real data), so whether an edit widened access cannot be judged here.
 output:
   event_time_column: event_time
   summary: "IP access list weakened ({action_name}) by {actor} in workspace {workspace_id}"

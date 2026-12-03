@@ -9,7 +9,7 @@ SUBS = {"catalog": "c", "schema": "s", "warehouse_id": "w"}
 
 def test_every_rule_is_prefixed_and_valid_sql_shape():
     specs = rules.load_specs(str(RULES), SUBS)
-    assert len(specs) == 7
+    assert len(specs) == 9
     for s in specs:
         q = s["batch"]["sql"]["query"]
         assert s["rule_name"].startswith("databricks_security_infra_")
@@ -29,10 +29,15 @@ def test_prepare_disables_by_default_and_tags():
     assert spec["annotations"]["rpw.bundle"] == "lakewatch-getting-started"
 
 
-def test_findings_split():
+def test_bundle_output_table_split():
     specs = rules.load_specs(str(RULES), SUBS)
-    findings = [s["rule_name"] for s in specs if rules.uses_findings_tables(s)]
-    assert sorted(findings) == ["databricks_security_infra_control_failing", "databricks_security_infra_control_regressed"]
+    deferred = [s["rule_name"] for s in specs if rules.uses_bundle_output_tables(s)]
+    assert sorted(deferred) == [
+        "databricks_security_infra_control_failing",
+        "databricks_security_infra_control_regressed",
+        "databricks_security_infra_ip_access_list_scope_change",
+        "databricks_security_infra_service_principal_new_source_ip",
+    ]
 
 
 def test_unprefixed_rule_rejected(tmp_path):

@@ -145,9 +145,9 @@ def run(a) -> dict:
         with ThreadPoolExecutor(max_workers=2) as pool:
             f_post = pool.submit(security_infra.collect, spark, w, a.catalog, a.schema, a.long_running_days,
                                  a.max_token_days, ctx)
-            f_audit = pool.submit(rules.register_all, **kw, select=lambda s: not rules.uses_findings_tables(s))
+            f_audit = pool.submit(rules.register_all, **kw, select=lambda s: not rules.uses_bundle_output_tables(s))
             snapshot, audit_rules = f_post.result(), f_audit.result()
-        findings_rules = rules.register_all(**kw, select=rules.uses_findings_tables)
+        findings_rules = rules.register_all(**kw, select=rules.uses_bundle_output_tables)
         result = {"created": created, "findings": snapshot, "rules": audit_rules + findings_rules,
                   "rules_enabled": a.rules_enabled}
         log("done", **result)
