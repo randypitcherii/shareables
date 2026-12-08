@@ -24,6 +24,7 @@
 | `06_iceberg_dv_off_mitigation.py` | Row 06. Liquid Iceberg v3 with deletion vectors off (and with row tracking also off): strict external reads, DuckDB DML, CDF. |
 | `07_format_reversibility.py` | Row 07. Every SQL-level way to switch a managed table between Delta and Iceberg: provider-level ALTER, SHALLOW/DEEP CLONE, DROP + re-register the files, UNDROP, CTAS. Both directions, from DBSQL. |
 | `08_older_dbr_access.py` | Row 08. Seeds five table shapes, then runs `spark/legacy_dbr_job.py` on DBR 16.4, 17.3 and 18 LTS in sequence (read, INSERT, UPDATE, `table_changes()`). Raw evidence goes to `results/.legacy_dbr_raw.json` (gitignored). |
+| `09_zero_copy_iceberg_registration.py` | Row 09. Stages standalone Iceberg tables under `EXPERIMENT_STORAGE_ROOT`, tests zero-copy registration via Iceberg REST (`register_table`) and DBSQL (`WITH METADATA_PATH`), checks Parquet file paths, reads/writes (DBSQL, DuckDB, PyIceberg), split time travel, `DROP`/`UNDROP`, and `/unregister`, then cleans up its probe tables and staging volume. |
 | `cleanup.py` | Drops the experiment catalog (CASCADE). |
 
 Statuses per cell: `pass` means every operation tested worked. `partial` means some did, and the finding says which. `fail` means none did. `inconclusive` is reserved for infrastructure failures that never reached the capability under test.

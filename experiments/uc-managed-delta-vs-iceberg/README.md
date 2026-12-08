@@ -8,6 +8,7 @@
 - **The real catch is cross-engine deletion vectors.** Once *Databricks* runs `UPDATE`/`DELETE`/`MERGE` on an Iceberg v3 table, DuckDB and PyIceberg refuse to read it under their default settings ([research note](docs/research/2026-11-02-iceberg-v3-deletion-vector-files.md)).
 - **The choice is not cheap to reverse (2026-11-14).** Neither direction has a zero-copy switch today. Dropping a managed table and re-registering its files is blocked, so changing format later means a full rewrite (CTAS) that restarts table history.
 - **Older jobs can read but not write v3 (2026-11-14).** DBR 16.4 LTS reads every shape tested, including Iceberg v3 with deletion vectors, but can't write to any Iceberg v3 shape (managed Iceberg *or* Delta with Iceberg v3 reads). DBR 17.3 LTS reads, writes and runs `table_changes()` on all of them.
+- **Zero-copy Iceberg registration works via Iceberg REST, with gaps (2026-12-08).** On a workspace with registration enabled, `RestCatalog.register_table` adopts an existing Iceberg v2/v3 table in place as a UC managed Iceberg table without copying Parquet files; DBSQL reads/writes, DuckDB IRC reads, and PyIceberg IRC writes all succeed, while DBSQL `WITH METADATA_PATH` and IRC `/unregister` are not yet enabled (row 09).
 
 Setup: one real AWS workspace, an isolated UC catalog in a customer-owned S3 prefix, synthetic 3-row tables, all clustered with `CLUSTER BY (cat)`.
 - **Delta column:** managed Delta with catalog commits, Iceberg v3 reads (UniForm) and row tracking.
@@ -33,6 +34,7 @@ Every cell traces to a numbered script and an entry in [`results/matrix_results.
 | 06 | Mitigation: Liquid Iceberg v3 with deletion vectors **off** | n/a | ◑ external reads restored; DuckDB DML lost | `06_iceberg_dv_off_mitigation.py` |
 | 07 | Switch format later without copying data | ❌ CTAS rewrite only | ❌ CTAS rewrite only | `07_format_reversibility.py` |
 | 08 | DBR 16.4 LTS jobs read + write the table | ◑ read-only (v3 reads shape) | ◑ read-only | `08_older_dbr_access.py` |
+| 09 | Register existing Iceberg table into UC without copying data | n/a | ◑ IRC register + cross-engine R/W work; DBSQL SQL & `/unregister` off | `09_zero_copy_iceberg_registration.py` |
 
 Legend:
 - ✅ every operation tested worked
@@ -125,6 +127,26 @@ Each table was seeded from DBSQL (insert → update → delete, so v3 shapes car
 - **`table_changes()` fails on 16.4** for every shape (`DELTA_MISSING_CHANGE_DATA`), and works from 17.3 on every row-tracked shape.
 - **Practical upshot:** a fleet still on 16.4 can read Iceberg v3 tables during a migration. Writers need 17.3+. Iceberg v2 keeps 16.4 writers working, but costs row-level concurrency and CDF (DVs and row tracking off).
 
+### 09: Zero-copy Iceberg table registration (2026-12-08)
+
+Tested on a workspace with Iceberg table registration enabled by staging standalone Iceberg tables in cloud storage and registering them via PyIceberg `RestCatalog.register_table` (`POST .../register`) and DBSQL `CREATE TABLE ... USING ICEBERG WITH METADATA_PATH`:
+
+| Check | Result | Notes |
+|---|---:|---|
+| IRC `POST .../register` (PyIceberg `register_table`) | ✅ | Creates a UC managed Iceberg table pointing at the original S3 root; original Parquet `_metadata.file_path` entries remain untouched (true zero-copy) |
+| DBSQL `CREATE TABLE ... USING ICEBERG WITH METADATA_PATH` | ❌ | `MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED` on the SQL warehouse tested |
+| IRC `POST .../unregister` | ❌ | HTTP 405 (`UnsupportedOperationException`, not enabled) |
+| Supported shapes: v2 unpartitioned, multi-snapshot, empty, custom tag/branch refs, non-standard metadata subdir under root | ✅ | All register zero-copy; custom tags and branches survive subsequent DBSQL inserts |
+| Partitioned v2 (identity `cat` and hidden `bucket[4](id)`) | ◑ | Registers zero-copy and converts partition keys into Liquid clustering (`clusteringColumns=["cat"]` / `["id"]`, `partitionColumns=[]`); existing files stay readable, new DBSQL writes are unpartitioned |
+| Iceberg v3 (empty) | ✅ | Registers as `format-version = 3` with deletion vectors and row tracking on; DBSQL `INSERT`/`DELETE` and `ALTER TABLE ... CLUSTER BY` succeed |
+| Rejected shapes: Iceberg v1, `write.data.path` outside table root, duplicate path | ✅ rejected | Rejected (`FORMAT_VERSION`, `ROOT_NOT_AN_INPUT_LOCATION`, and `EXISTING_TRANSACTION_LOG` / `LOCATION_OVERLAP` respectively) |
+| Post-registration reads: DBSQL, PyIceberg (IRC), DuckDB (IRC) | ✅ | All read original data zero-copy and immediately reflect Databricks DML |
+| Post-registration writes: DBSQL `INSERT`/`UPDATE`/`DELETE`/`ADD COLUMN` | ✅ | Succeed and keep Iceberg metadata in sync |
+| Post-registration writes: PyIceberg `append` via IRC | ✅ | Succeeds end-to-end when the catalog/schema has external access enabled (`EXTERNAL USE SCHEMA`) |
+| Time travel & managed lifecycle | ◑ | Iceberg `?snapshots=all` retains pre-registration snapshots, whereas Delta `VERSION AS OF 0` fails (`DELTA_VERSION_NOT_FOUND`, history begins at the register commit). `DROP TABLE` -> `UNDROP TABLE` works |
+
+Re-run `make registration` as the capability matures to re-verify entry points, external writes, and `/unregister`.
+
 ### Setup-time finding
 
 Liquid clustering on a managed Iceberg **v2** table is rejected unless deletion vectors and row tracking are both off (`MANAGED_ICEBERG_ATTEMPTED_TO_ENABLE_CLUSTERING_WITHOUT_DISABLING_DVS_OR_ROW_TRACKING`). The error says this reduces concurrency control.
@@ -156,7 +178,7 @@ Copy `.env.example` to `.env`. You need an OAuth profile, a serverless SQL wareh
 ```bash
 make sync
 make verify
-make matrix     # setup -> 01 -> spark job (~15 min) -> 02 -> 03 -> 04 -> 05 -> 06 -> 07 -> 08 (~25 min, 3 DBRs)
+make matrix     # setup -> 01 -> spark job (~15 min) -> 02 -> 03 -> 04 -> 05 -> 06 -> 07 -> 08 (~25 min, 3 DBRs) -> 09
 make check
 make cleanup
 ```

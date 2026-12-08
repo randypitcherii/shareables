@@ -201,6 +201,8 @@ def scrub(value: str) -> str:
         bucket = STORAGE_ROOT.removeprefix("s3://").split("/", 1)[0]
         value = value.replace(bucket, "experiment-bucket")
         value = value.replace(re.sub(r"\b\d{12}\b", "<aws-account>", bucket), "experiment-bucket")
+    if CATALOG and CATALOG != "uc_delta_vs_iceberg_experiment":
+        value = value.replace(CATALOG, "<experiment-catalog>")
     for pattern, repl in _SCRUBS:
         value = re.sub(pattern, repl, value)
     return value[:2000] + ("...[truncated]" if len(value) > 2000 else "")
