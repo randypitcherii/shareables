@@ -1878,13 +1878,13 @@
           "status": "not_applicable"
         },
         "iceberg": {
-          "finding": "IRC register_table zero-copy=yes; DBSQL read+DML=ok; DuckDB IRC read=ok; PyIceberg IRC write=ErrorCode:2026; DBSQL WITH METADATA_PATH=MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED; IRC /unregister=405.",
+          "finding": "IRC register_table zero-copy=yes; DBSQL read+DML=ok; DuckDB IRC read=ok; PyIceberg IRC write=ok; DBSQL WITH METADATA_PATH=MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED; IRC /unregister=405.",
           "status": "partial"
         }
       },
       "evidence": {
         "dbsql_register": {
-          "error": "\n[MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED] Managed Iceberg table registration is not supported in this environment. SQLSTATE: 56038\n== SQL (line 1, position 1) ==\nCREATE TABLE `<experiment-catalog>`.`matrix`.reg_1796748503_dbsql USING ICEBERG WITH METADATA_PATH 's3://experiment-bucket/<path>'\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "error": "\n[MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED] Managed Iceberg table registration is not supported in this environment. SQLSTATE: 56038\n== SQL (line 1, position 1) ==\nCREATE TABLE `uc_delta_vs_iceberg_experiment`.`matrix`.reg_1796772791_dbsql USING ICEBERG WITH METADATA_PATH 's3://experiment-bucket/<path>'\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
           "error_code": "MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED",
           "ok": false,
           "rows": []
@@ -1901,8 +1901,8 @@
         },
         "shapes": {
           "v1_unsupported": {
-            "register_error": "BadRequestException: Cannot register table <experiment-catalog>.matrix.reg_1796748503_v1_unsupported: DBR rejected the registration with error class MANAGED_ICEBERG_INITIAL_CONVERSION_UNSUPPORTED_SOURCE.FORMAT_VERSION. [ErrorCode: 1020] (request_id=<id>)",
-            "register_error_code": "MANAGED_ICEBERG_INITIAL_CONVERSION_UNSUPPORTED_SOURCE.FORMAT_VERSION.",
+            "register_error": "ServiceFailureException: Registration of table uc_delta_vs_iceberg_experiment.matrix.reg_1796772791_v1_unsupported did not finish, so the table may be registered. Load the table before you register it again: [INTERNAL_ERROR] Cannot find main error class 'MANAGED_ICEBERG_INITIAL_CONVERSION_UNSUPPORTED_SOURCE.FORMAT_VERSION' SQLSTATE: XX000 [ErrorCod",
+            "register_error_code": "INTERNAL_ERROR",
             "register_ok": false,
             "source_snapshot_count": null
           },
@@ -1921,7 +1921,7 @@
               "rows": []
             },
             "duckdb_read_ok": true,
-            "duplicate_location_error_code": "INVALID_PARAMETER_VALUE.LOCATION_OVERLAP",
+            "duplicate_location_error_code": "MANAGED_ICEBERG_INITIAL_CONVERSION_INVALID_SOURCE_STATE.EXISTING_TRANSACTION_LOG",
             "duplicate_location_rejected": true,
             "irc_snapshots_all": {
               "ok": true,
@@ -1934,9 +1934,7 @@
                 "5"
               ]
             },
-            "pyiceberg_append_error": "CommitStateUnknownException: Could not determine whether the table commit completed. [ErrorCode: 2026] (request_id=<id>)",
-            "pyiceberg_append_error_code": "ErrorCode:2026",
-            "pyiceberg_append_ok": false,
+            "pyiceberg_append_ok": true,
             "register_ok": true,
             "registered_format_version": 2,
             "source_snapshot_count": 2,
@@ -1950,8 +1948,8 @@
             "zero_copy": true
           },
           "v2_outside_data": {
-            "register_error": "BadRequestException: Cannot register table <experiment-catalog>.matrix.reg_1796748503_v2_outside_data: DBR rejected the registration with error class MANAGED_ICEBERG_REGISTRATION_INVALID_LOCATION_LAYOUT.ROOT_NOT_AN_INPUT_LOCATION. [ErrorCode: 1020] (request_id=<id>)",
-            "register_error_code": "MANAGED_ICEBERG_REGISTRATION_INVALID_LOCATION_LAYOUT.ROOT_NOT_AN_INPUT_LOCATION.",
+            "register_error": "ServiceFailureException: Registration of table uc_delta_vs_iceberg_experiment.matrix.reg_1796772791_v2_outside_data did not finish, so the table may be registered. Load the table before you register it again: [INTERNAL_ERROR] Cannot find main error class 'MANAGED_ICEBERG_REGISTRATION_INVALID_LOCATION_LAYOUT.ROOT_NOT_AN_INPUT_LOCATION' SQLSTATE: XX0",
+            "register_error_code": "INTERNAL_ERROR",
             "register_ok": false,
             "source_snapshot_count": null
           },
@@ -1993,7 +1991,7 @@
         }
       },
       "question": "Can you register an existing Iceberg table into Unity Catalog without copying data?",
-      "recorded_at": "2026-12-08T16:52:52+00:00"
+      "recorded_at": "2026-12-08T23:37:10+00:00"
     }
   }
 }
