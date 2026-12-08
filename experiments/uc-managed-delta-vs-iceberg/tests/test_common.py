@@ -16,6 +16,13 @@ def test_scrub_redacts_coordinates():
         assert leaked not in out, leaked
 
 
+def test_scrub_redacts_non_default_catalog(monkeypatch):
+    monkeypatch.setattr(_common, "CATALOG", "personal_workspace_cat")
+    out = _common.scrub("Cannot register table personal_workspace_cat.matrix.t1")
+    assert "personal_workspace_cat" not in out
+    assert "<experiment-catalog>.matrix.t1" in out
+
+
 def test_create_table_sql_shapes():
     assert "USING ICEBERG" in _common.create_table_sql("t", "iceberg")
     assert "'format-version' = '3'" in _common.create_table_sql("t", "iceberg")

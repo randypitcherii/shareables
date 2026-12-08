@@ -1870,6 +1870,130 @@
       },
       "question": "Can DBR 16.4 / 17.3 LTS jobs read and write each managed table shape (vs DBR 18 LTS)?",
       "recorded_at": "2026-11-15T01:57:08+00:00"
+    },
+    "09_zero_copy_iceberg_registration": {
+      "cells": {
+        "delta": {
+          "finding": "Iceberg metadata-path registration creates a Managed Iceberg table; external Delta uses ALTER TABLE ... SET MANAGED.",
+          "status": "not_applicable"
+        },
+        "iceberg": {
+          "finding": "IRC register_table zero-copy=yes; DBSQL read+DML=ok; DuckDB IRC read=ok; PyIceberg IRC write=ErrorCode:2026; DBSQL WITH METADATA_PATH=MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED; IRC /unregister=405.",
+          "status": "partial"
+        }
+      },
+      "evidence": {
+        "dbsql_register": {
+          "error": "\n[MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED] Managed Iceberg table registration is not supported in this environment. SQLSTATE: 56038\n== SQL (line 1, position 1) ==\nCREATE TABLE `<experiment-catalog>`.`matrix`.reg_1796748503_dbsql USING ICEBERG WITH METADATA_PATH 's3://experiment-bucket/<path>'\n^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "error_code": "MANAGED_ICEBERG_REGISTRATION_NOT_ENABLED",
+          "ok": false,
+          "rows": []
+        },
+        "irc_config": {
+          "advertises_register": true,
+          "advertises_unregister": false,
+          "status_code": 200
+        },
+        "irc_unregister": {
+          "error": "{\"error\":{\"message\":\"The /unregister endpoint is not enabled for this workspace. [ErrorCode: 1016] (request_id=<id>)\",\"type\":\"UnsupportedOperationException\",\"code\":405}}",
+          "ok": false,
+          "status_code": 405
+        },
+        "shapes": {
+          "v1_unsupported": {
+            "register_error": "BadRequestException: Cannot register table <experiment-catalog>.matrix.reg_1796748503_v1_unsupported: DBR rejected the registration with error class MANAGED_ICEBERG_INITIAL_CONVERSION_UNSUPPORTED_SOURCE.FORMAT_VERSION. [ErrorCode: 1020] (request_id=<id>)",
+            "register_error_code": "MANAGED_ICEBERG_INITIAL_CONVERSION_UNSUPPORTED_SOURCE.FORMAT_VERSION.",
+            "register_ok": false,
+            "source_snapshot_count": null
+          },
+          "v2_empty": {
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": null
+          },
+          "v2_multi_snap": {
+            "dbsql_dml_ok": true,
+            "dbsql_read_ok": true,
+            "delta_version_0": {
+              "error": "[DELTA_VERSION_NOT_FOUND] Cannot time travel Delta table to version 0. Available versions: [3, 7].",
+              "error_code": "DELTA_VERSION_NOT_FOUND",
+              "ok": false,
+              "rows": []
+            },
+            "duckdb_read_ok": true,
+            "duplicate_location_error_code": "INVALID_PARAMETER_VALUE.LOCATION_OVERLAP",
+            "duplicate_location_rejected": true,
+            "irc_snapshots_all": {
+              "ok": true,
+              "snapshot_count": 5,
+              "total_records": [
+                "3",
+                "5",
+                "6",
+                "6",
+                "5"
+              ]
+            },
+            "pyiceberg_append_error": "CommitStateUnknownException: Could not determine whether the table commit completed. [ErrorCode: 2026] (request_id=<id>)",
+            "pyiceberg_append_error_code": "ErrorCode:2026",
+            "pyiceberg_append_ok": false,
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": 2,
+            "zero_copy": true
+          },
+          "v2_nonstd_meta": {
+            "drop_and_undrop_ok": true,
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": null,
+            "zero_copy": true
+          },
+          "v2_outside_data": {
+            "register_error": "BadRequestException: Cannot register table <experiment-catalog>.matrix.reg_1796748503_v2_outside_data: DBR rejected the registration with error class MANAGED_ICEBERG_REGISTRATION_INVALID_LOCATION_LAYOUT.ROOT_NOT_AN_INPUT_LOCATION. [ErrorCode: 1020] (request_id=<id>)",
+            "register_error_code": "MANAGED_ICEBERG_REGISTRATION_INVALID_LOCATION_LAYOUT.ROOT_NOT_AN_INPUT_LOCATION.",
+            "register_ok": false,
+            "source_snapshot_count": null
+          },
+          "v2_part_bkt": {
+            "clustering_columns": "[\"id\"]",
+            "dbsql_insert_ok": true,
+            "partition_columns": "[]",
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": null,
+            "zero_copy": true
+          },
+          "v2_part_id": {
+            "clustering_columns": "[\"cat\"]",
+            "dbsql_insert_ok": true,
+            "partition_columns": "[]",
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": null,
+            "zero_copy": true
+          },
+          "v2_refs": {
+            "refs_after_dbsql_insert": [
+              "dev_branch",
+              "main",
+              "v1_tag"
+            ],
+            "register_ok": true,
+            "registered_format_version": 2,
+            "source_snapshot_count": null,
+            "zero_copy": true
+          },
+          "v3_empty": {
+            "register_ok": true,
+            "registered_format_version": 3,
+            "source_snapshot_count": null,
+            "v3_insert_delete_cluster_ok": true
+          }
+        }
+      },
+      "question": "Can you register an existing Iceberg table into Unity Catalog without copying data?",
+      "recorded_at": "2026-12-08T16:52:52+00:00"
     }
   }
 }

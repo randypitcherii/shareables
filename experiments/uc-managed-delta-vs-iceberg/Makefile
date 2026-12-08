@@ -11,7 +11,7 @@ AWS_REGION ?= us-east-1
 EXPERIMENT_SPARK_VERSION ?= 19.x-scala2.13
 EXPERIMENT_NODE_TYPE ?= m5d.xlarge
 
-.PHONY: help sync auth-check verify setup duckdb spark cdf streaming writers pyiceberg mitigation reversibility older-dbr matrix cleanup test lint check
+.PHONY: help sync auth-check verify setup duckdb spark cdf streaming writers pyiceberg mitigation reversibility older-dbr registration matrix cleanup test lint check
 
 help: ## Show targets and active non-secret configuration
 	@awk 'BEGIN {FS = ":.*## "; printf "Targets:\n"} /^[a-zA-Z_-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -58,7 +58,10 @@ reversibility: ## Row 07: switch a managed table between Delta and Iceberg witho
 older-dbr: ## Row 08: DBR 16.4 / 17.3 / 18 LTS read + write each table shape (~25 min)
 	uv run python scripts/08_older_dbr_access.py
 
-matrix: setup duckdb spark cdf streaming writers pyiceberg mitigation reversibility older-dbr ## Full run, in order (row 02 depends on row 01's commits)
+registration: ## Row 09: zero-copy Iceberg table registration via IRC and SQL WITH METADATA_PATH
+	uv run python scripts/09_zero_copy_iceberg_registration.py
+
+matrix: setup duckdb spark cdf streaming writers pyiceberg mitigation reversibility older-dbr registration ## Full run, in order (row 02 depends on row 01's commits)
 
 cleanup: auth-check ## Drop the experiment catalog (CASCADE)
 	uv run python scripts/cleanup.py
