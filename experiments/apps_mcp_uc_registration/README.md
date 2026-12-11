@@ -74,6 +74,7 @@ principal you created:
 
 ```bash
 databricks api delete /api/2.1/unity-catalog/mcp-services/<c>.<s>.<svc>
-databricks api delete /api/2.1/unity-catalog/connections/<c>.<s>.<conn>
+databricks connections delete <c>.<s>.<conn>
 databricks apps delete <app>
+databricks service-principals delete <sp-id>
 ```
