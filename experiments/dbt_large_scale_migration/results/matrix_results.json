@@ -1,0 +1,286 @@
+{
+  "01": {
+    "counts": {
+      "model": {
+        "host": 840,
+        "infinity": 120,
+        "lost_limit": 240,
+        "rewrite": 2400,
+        "unchanged": 8400
+      },
+      "test": {
+        "unchanged": 120
+      }
+    },
+    "custom_rewrites": 840,
+    "dbt_parse_seconds": 22.526,
+    "id": "01",
+    "identical_outputs": true,
+    "identities": {
+      "bigquery": "verified_source",
+      "databricks": "verified_destination"
+    },
+    "macros": 120,
+    "parallel_seconds": 1.09,
+    "serial_seconds": 3.279,
+    "sqlglot": "30.40.0",
+    "status": "partial",
+    "strict_warnings_or_errors": 0,
+    "utc": "2026-12-15T11:56:48.582603+00:00",
+    "workers": 4
+  },
+  "02": {
+    "id": "02",
+    "identities": {
+      "bigquery": "verified_source",
+      "databricks": "verified_destination"
+    },
+    "matched_rows": 2,
+    "runs": [
+      {
+        "command": "build -x",
+        "error": "UNRESOLVED_ROUTINE",
+        "failed": "m6",
+        "node_seconds": 9.358,
+        "seconds": 14.846,
+        "success": [
+          "seed.bench.events",
+          "model.bench.m0",
+          "model.bench.m1",
+          "model.bench.m2",
+          "model.bench.m3",
+          "model.bench.m4",
+          "model.bench.m5"
+        ]
+      },
+      {
+        "command": "retry",
+        "error": "UNRESOLVED_ROUTINE",
+        "failed": "m7",
+        "node_seconds": 1.854,
+        "seconds": 6.47,
+        "success": [
+          "model.bench.m6"
+        ]
+      },
+      {
+        "command": "retry",
+        "error": null,
+        "failed": null,
+        "node_seconds": 2.511,
+        "seconds": 6.905,
+        "success": [
+          "model.bench.m7",
+          "test.bench.check"
+        ]
+      },
+      {
+        "command": "build -x",
+        "error": null,
+        "failed": null,
+        "node_seconds": 11.173,
+        "seconds": 15.49,
+        "success": [
+          "seed.bench.events",
+          "model.bench.m0",
+          "model.bench.m1",
+          "model.bench.m2",
+          "model.bench.m3",
+          "model.bench.m4",
+          "model.bench.m5",
+          "model.bench.m6",
+          "model.bench.m7",
+          "test.bench.check"
+        ]
+      }
+    ],
+    "saved_seconds": 8.585,
+    "skipped_successes": 8,
+    "status": "partial",
+    "utc": "2026-12-15T11:57:33.674843+00:00"
+  },
+  "03": {
+    "cases": [
+      {
+        "accepted": true,
+        "input": 130,
+        "jev_input": 340,
+        "jev_model": "system.ai.typesafeai-jev-1-14-0",
+        "jev_output": 83,
+        "kind": "infinity",
+        "label": "infinity",
+        "matched": true,
+        "n": 1,
+        "output": 29
+      },
+      {
+        "accepted": true,
+        "input": 130,
+        "jev_input": 340,
+        "jev_model": "system.ai.typesafeai-jev-1-14-0",
+        "jev_output": 83,
+        "kind": "infinity",
+        "label": "infinity",
+        "matched": true,
+        "n": 2,
+        "output": 29
+      },
+      {
+        "accepted": true,
+        "input": 134,
+        "jev_input": 344,
+        "jev_model": "system.ai.typesafeai-jev-1-14-0",
+        "jev_output": 79,
+        "kind": "limit",
+        "label": "limit",
+        "matched": true,
+        "n": 1,
+        "output": 32
+      },
+      {
+        "accepted": true,
+        "input": 134,
+        "jev_input": 344,
+        "jev_model": "system.ai.typesafeai-jev-1-14-0",
+        "jev_output": 79,
+        "kind": "limit",
+        "label": "limit",
+        "matched": true,
+        "n": 2,
+        "output": 32
+      }
+    ],
+    "id": "03",
+    "identities": {
+      "bigquery": "verified_source",
+      "databricks": "verified_destination"
+    },
+    "jev_usd": null,
+    "model": "databricks-claude-haiku-4-5",
+    "seconds": 4.982,
+    "status": "partial",
+    "utc": "2026-12-15T11:56:40.785691+00:00",
+    "worker_usd_at_1_5_per_million": 0.001138,
+    "workers": 4
+  },
+  "04": {
+    "apply_and_commit_seconds": 10.083,
+    "changed": {
+      "division": 2400,
+      "host": 840,
+      "limit": 240,
+      "macros": 120
+    },
+    "dbt_parse_seconds": 22.715,
+    "empty_aggregate_null": true,
+    "id": "04",
+    "identities": {
+      "bigquery": "verified_source",
+      "databricks": "verified_destination"
+    },
+    "parsed_nodes": 12121,
+    "status": "partial",
+    "utc": "2026-12-15T11:58:10.753627+00:00"
+  },
+  "05": {
+    "all_seconds": 4.646,
+    "all_tokens": 1864,
+    "all_usd_at_1_5": 0.00678,
+    "cases": [
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 61,
+        "seconds": 1.28,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 61,
+        "seconds": 1.316,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 143,
+        "seconds": 1.697,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 59,
+        "seconds": 1.197,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 61,
+        "seconds": 1.283,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 143,
+        "seconds": 1.658,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 137,
+        "seconds": 1.496,
+        "truncated": false
+      },
+      {
+        "bucket": "unchanged",
+        "input": 53,
+        "output": 61,
+        "seconds": 1.18,
+        "truncated": false
+      },
+      {
+        "bucket": "rewrite",
+        "input": 54,
+        "output": 123,
+        "seconds": 1.438,
+        "truncated": false
+      },
+      {
+        "bucket": "rewrite",
+        "input": 54,
+        "output": 105,
+        "seconds": 1.417,
+        "truncated": false
+      },
+      {
+        "bucket": "infinity",
+        "input": 48,
+        "output": 97,
+        "seconds": 1.322,
+        "truncated": false
+      },
+      {
+        "bucket": "lost_limit",
+        "input": 55,
+        "output": 178,
+        "seconds": 1.683,
+        "truncated": false
+      }
+    ],
+    "gated_tokens": 378,
+    "gated_usd_at_1_5": 0.001478,
+    "id": "05",
+    "identities": {
+      "bigquery": "verified_source",
+      "databricks": "verified_destination"
+    },
+    "model": "databricks-claude-haiku-4-5",
+    "status": "partial",
+    "utc": "2026-12-15T11:58:28.963690+00:00"
+  }
+}
