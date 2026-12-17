@@ -1,0 +1,61 @@
+bundle:
+  name: lakewatch-aws
+variables:
+  catalog:
+    default: rpw_lakewatch
+  base_schema:
+    default: rpw_aws_cloudtrail
+  schema:
+    default: ${var.base_schema}
+  native:
+    default: "false"
+  warehouse_id:
+    description: Serverless SQL warehouse for Lakewatch validation
+  pr_number:
+    default: ""
+resources:
+  jobs:
+    rpw_cloudtrail:
+      name: AWS CloudTrail · Lakewatch walkthrough
+      max_concurrent_runs: 1
+      performance_target: PERFORMANCE_OPTIMIZED
+      environments:
+        - environment_key: demo
+          spec:
+            environment_version: "4"
+            dependencies: ["databricks-sdk>=0.167.0", "pyyaml>=6"]
+      tasks:
+        - task_key: cloudtrail
+          environment_key: demo
+          disable_auto_optimization: true
+          notebook_task:
+            notebook_path: ./src/CloudTrail.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              warehouse: ${var.warehouse_id}
+              native: ${var.native}
+targets:
+  dev:
+    default: true
+    mode: development
+    presets:
+      name_prefix: "[DEV - ${workspace.current_user.short_name}] "
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundles/${bundle.name}
+    variables:
+      schema: ${var.base_schema}_${workspace.current_user.short_name}
+  test:
+    mode: development
+    presets:
+      name_prefix: "[TEST - ${workspace.current_user.short_name}] "
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundles/${bundle.name}/pr${var.pr_number}
+    variables:
+      schema: ${var.base_schema}_pr${var.pr_number}
+  prod:
+    mode: production
+    presets:
+      name_prefix: "[PROD 🏋️] "
+    workspace:
+      root_path: /Workspace/deployments/${bundle.name}
