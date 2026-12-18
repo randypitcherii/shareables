@@ -20,7 +20,7 @@ resources:
           spec:
             environment_version: "4"
             dependencies:
-              - databricks-sdk>=0.167.0
+              - databricks-sdk>=0.178.0
               - pyyaml>=6
       tasks:
         - task_key: setup_lakewatch
