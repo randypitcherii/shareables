@@ -1,0 +1,1367 @@
+{
+  "environment": {
+    "cloud": "AWS",
+    "computes": {
+      "dbr16": {
+        "cluster_spark_version": "16.4.x-scala2.13",
+        "current_version": {
+          "dbr_version": "16.4.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+          "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+        }
+      },
+      "dbr18": {
+        "cluster_spark_version": "18.x-scala2.13",
+        "current_version": {
+          "dbr_version": "18.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "82622bcb640f0a4a0d80af076e9c9bb4910ba65f",
+          "u_build_hash": "8e1f7c356fc4ccd8cd96a67a5ee767fc2f825fa4"
+        }
+      },
+      "dbr19": {
+        "cluster_spark_version": "19.x-scala2.13",
+        "current_version": {
+          "dbr_version": "19.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "771e90e25a36d45956685f588f506dd06b5e2ac1",
+          "u_build_hash": "03da35d9e46c14b48b772a609badad9836d41b7d"
+        }
+      },
+      "dbsql_current": {
+        "cluster_spark_version": null,
+        "current_version": {
+          "dbr_version": null,
+          "dbsql_version": "2026.48",
+          "r_build_hash": "c952a4fcdf5d5c3e4085d1616a4baf4099a684ef",
+          "u_build_hash": "e7b71820c240422f6265121a9b10632c59dc8858"
+        }
+      },
+      "dbsql_preview": {
+        "cluster_spark_version": null,
+        "current_version": {
+          "dbr_version": null,
+          "dbsql_version": "2026.49",
+          "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+          "u_build_hash": "75dd66abf2b18f8cf0dd3dfef072f838593b4f78"
+        }
+      },
+      "serverless_env3": {
+        "cluster_spark_version": null,
+        "current_version": {
+          "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+          "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+        }
+      },
+      "serverless_env6": {
+        "cluster_spark_version": null,
+        "current_version": {
+          "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+          "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+        }
+      }
+    },
+    "recorded_date": "2026-12-18",
+    "unity_catalog": "enabled",
+    "workspace": "one real Databricks workspace (host redacted)"
+  },
+  "rows": {
+    "01_underlying_tables_dbr16": {
+      "claim_source": "Field claim that entire pipelines must upgrade to DBR 19+ for new metric view features",
+      "evidence": {
+        "define_ddl_outcomes": {
+          "alter_add_relationship": "ok",
+          "create_customers_v01": "ok",
+          "create_derived_names": "ok",
+          "create_lod": "ok",
+          "create_numeric_window": "ok",
+          "create_orders_rel_base": "ok",
+          "create_orders_v01": "ok",
+          "create_tickets_v01": "ok",
+          "create_v11_basic": "ok"
+        },
+        "define_runtime": {
+          "dbr_version": "19.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "771e90e25a36d45956685f588f506dd06b5e2ac1",
+          "u_build_hash": "03da35d9e46c14b48b772a609badad9836d41b7d"
+        },
+        "modern_compute_reads_over_dbr16_tables": {
+          "dbr19": {
+            "all_reads_ok": true,
+            "failed_keys": [],
+            "v01_numbers_match": true
+          },
+          "dbsql_current": {
+            "all_reads_ok": true,
+            "failed_keys": [],
+            "v01_numbers_match": true
+          },
+          "dbsql_preview": {
+            "all_reads_ok": true,
+            "failed_keys": [],
+            "v01_numbers_match": true
+          },
+          "serverless_env6": {
+            "all_reads_ok": true,
+            "failed_keys": [],
+            "v01_numbers_match": true
+          }
+        },
+        "seed_cluster_spark_version": "16.4.x-scala2.13",
+        "seed_runtime": {
+          "dbr_version": "16.4.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+          "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+        },
+        "seeded_tables": {
+          "raw_customers": {
+            "detail": {
+              "format": "delta",
+              "minReaderVersion": 3,
+              "minWriterVersion": 7,
+              "numFiles": 1,
+              "tableFeatures": [
+                "appendOnly",
+                "catalogManaged",
+                "clustering",
+                "deletionVectors",
+                "domainMetadata",
+                "inCommitTimestamp",
+                "invariants",
+                "rowTracking",
+                "v2Checkpoint",
+                "vacuumProtocolCheck"
+              ]
+            },
+            "row_count": 3
+          },
+          "raw_orders": {
+            "detail": {
+              "format": "delta",
+              "minReaderVersion": 3,
+              "minWriterVersion": 7,
+              "numFiles": 1,
+              "tableFeatures": [
+                "appendOnly",
+                "catalogManaged",
+                "clustering",
+                "deletionVectors",
+                "domainMetadata",
+                "inCommitTimestamp",
+                "invariants",
+                "rowTracking",
+                "v2Checkpoint",
+                "vacuumProtocolCheck"
+              ]
+            },
+            "row_count": 6
+          },
+          "raw_tickets": {
+            "detail": {
+              "format": "delta",
+              "minReaderVersion": 3,
+              "minWriterVersion": 7,
+              "numFiles": 1,
+              "tableFeatures": [
+                "appendOnly",
+                "catalogManaged",
+                "clustering",
+                "deletionVectors",
+                "domainMetadata",
+                "inCommitTimestamp",
+                "invariants",
+                "rowTracking",
+                "v2Checkpoint",
+                "vacuumProtocolCheck"
+              ]
+            },
+            "row_count": 5
+          }
+        }
+      },
+      "finding": "Underlying Delta tables do NOT need DBR 19+. Plain UC managed Delta tables created and populated by Classic DBR 16.4 LTS backed every DBR 19+ metric view feature (UC relationships, coarser/finer LOD, derived column names, numeric window offset/range, and query-time joins) with exact expected results across DBR 19, Serverless Notebook, and Serverless SQL Warehouses.",
+      "question": "Can DBR 19+ metric views be defined and queried directly over plain Delta tables created by DBR 16.4 LTS?",
+      "recorded_at": "2026-12-18T15:46:20+00:00",
+      "status": "pass"
+    },
+    "02_mv_ddl_by_compute": {
+      "claim_source": "https://docs.databricks.com/aws/en/uc-semantics/metric-views/feature-availability",
+      "evidence": {
+        "by_compute": {
+          "dbr16": {
+            "all_dbr19_ddl_ok": false,
+            "any_dbr19_ddl_ok": false,
+            "cluster_spark_version": "16.4.x-scala2.13",
+            "operations": {
+              "alter_add_relationship": "[PARSE_SYNTAX_ERROR] [PARSE_SYNTAX_ERROR] Syntax error at or near 'CONSTRAINT'. SQLSTATE: 42601 (line 2, pos 4)",
+              "create_derived_names": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+              "create_lod": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+              "create_numeric_window": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E"
+            },
+            "runtime_version": {
+              "dbr_version": "16.4.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+              "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+            }
+          },
+          "dbr18": {
+            "all_dbr19_ddl_ok": false,
+            "any_dbr19_ddl_ok": false,
+            "cluster_spark_version": "18.x-scala2.13",
+            "operations": {
+              "alter_add_relationship": "[PARSE_SYNTAX_ERROR] [PARSE_SYNTAX_ERROR] Syntax error at or near 'CONSTRAINT'. SQLSTATE: 42601 (line 2, pos 4)",
+              "create_derived_names": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Column name is required. SQLSTATE: 42K0E",
+              "create_lod": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Unrecognized field \"partition\" (class com.databricks.sql.serde.v11.Column",
+              "create_numeric_window": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Missing required creator property 'semiadditive' (index 1)",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": "18.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "82622bcb640f0a4a0d80af076e9c9bb4910ba65f",
+              "u_build_hash": "8e1f7c356fc4ccd8cd96a67a5ee767fc2f825fa4"
+            }
+          },
+          "dbr19": {
+            "all_dbr19_ddl_ok": true,
+            "any_dbr19_ddl_ok": true,
+            "cluster_spark_version": "19.x-scala2.13",
+            "operations": {
+              "alter_add_relationship": "ok",
+              "create_derived_names": "ok",
+              "create_lod": "ok",
+              "create_numeric_window": "ok",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": "19.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "771e90e25a36d45956685f588f506dd06b5e2ac1",
+              "u_build_hash": "03da35d9e46c14b48b772a609badad9836d41b7d"
+            }
+          },
+          "dbsql_current": {
+            "all_dbr19_ddl_ok": true,
+            "any_dbr19_ddl_ok": true,
+            "cluster_spark_version": null,
+            "operations": {
+              "alter_add_relationship": "ok",
+              "create_derived_names": "ok",
+              "create_lod": "ok",
+              "create_numeric_window": "ok",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.48",
+              "r_build_hash": "c952a4fcdf5d5c3e4085d1616a4baf4099a684ef",
+              "u_build_hash": "e7b71820c240422f6265121a9b10632c59dc8858"
+            }
+          },
+          "dbsql_preview": {
+            "all_dbr19_ddl_ok": true,
+            "any_dbr19_ddl_ok": true,
+            "cluster_spark_version": null,
+            "operations": {
+              "alter_add_relationship": "ok",
+              "create_derived_names": "ok",
+              "create_lod": "ok",
+              "create_numeric_window": "ok",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.49",
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "75dd66abf2b18f8cf0dd3dfef072f838593b4f78"
+            }
+          },
+          "serverless_env3": {
+            "all_dbr19_ddl_ok": true,
+            "any_dbr19_ddl_ok": true,
+            "cluster_spark_version": null,
+            "operations": {
+              "alter_add_relationship": "ok",
+              "create_derived_names": "ok",
+              "create_lod": "ok",
+              "create_numeric_window": "ok",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          },
+          "serverless_env6": {
+            "all_dbr19_ddl_ok": true,
+            "any_dbr19_ddl_ok": true,
+            "cluster_spark_version": null,
+            "operations": {
+              "alter_add_relationship": "ok",
+              "create_derived_names": "ok",
+              "create_lod": "ok",
+              "create_numeric_window": "ok",
+              "create_orders_v01": "ok",
+              "create_v11_basic": "ok"
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          }
+        }
+      },
+      "finding": "All DBR 19+ DDL succeeded on: dbr19, serverless_env3, serverless_env6, dbsql_current, dbsql_preview. All DBR 19+ DDL rejected on: dbr16, dbr18.",
+      "question": "Which computes can execute CREATE VIEW / ALTER VIEW DDL for each DBR 19+ metric view feature?",
+      "recorded_at": "2026-12-18T15:46:21+00:00",
+      "status": "pass"
+    },
+    "03_mv_reads_by_compute": {
+      "claim_source": "https://docs.databricks.com/aws/en/uc-semantics/metric-views/feature-availability",
+      "evidence": {
+        "by_compute": {
+          "dbr16": {
+            "cluster_spark_version": "16.4.x-scala2.13",
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "Table Constraints",
+                    "[(UNKNOWN,UNKNOWN)]",
+                    ""
+                  ],
+                  [
+                    "# Constraints",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_lod_basic_measure_only": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_lod_coarser": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_lod_finer": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_numeric_window": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+                "ok": false
+              }
+            },
+            "runtime_version": {
+              "dbr_version": "16.4.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+              "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+            }
+          },
+          "dbr18": {
+            "cluster_spark_version": "18.x-scala2.13",
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "Table Constraints",
+                    "[(UNKNOWN,UNKNOWN)]",
+                    "",
+                    ""
+                  ],
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Unrecognized field \"partition\" (class com.databricks.sql.serde.v11.Column",
+                "ok": false
+              },
+              "read_lod_coarser": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Unrecognized field \"partition\" (class com.databricks.sql.serde.v11.Column",
+                "ok": false
+              },
+              "read_lod_finer": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Unrecognized field \"partition\" (class com.databricks.sql.serde.v11.Column",
+                "ok": false
+              },
+              "read_numeric_window": {
+                "error": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid offset format: '-1'. Expected format: 'offset: <N> <period>'.. SQLSTATE: 42K0E",
+                "ok": false
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": "18.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "82622bcb640f0a4a0d80af076e9c9bb4910ba65f",
+              "u_build_hash": "8e1f7c356fc4ccd8cd96a67a5ee767fc2f825fa4"
+            }
+          },
+          "dbr19": {
+            "cluster_spark_version": "19.x-scala2.13",
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "orders_to_customers",
+                    "MANY TO ONE RELATIONSHIP TO `my_catalog`.`metric_views_dbr_version_requirements`.`customers_mv_v01` USING (`customer_id`)",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_coarser": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_finer": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_numeric_window": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": "19.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "771e90e25a36d45956685f588f506dd06b5e2ac1",
+              "u_build_hash": "03da35d9e46c14b48b772a609badad9836d41b7d"
+            }
+          },
+          "dbsql_current": {
+            "cluster_spark_version": null,
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "orders_to_customers",
+                    "MANY TO ONE RELATIONSHIP TO `my_catalog`.`metric_views_dbr_version_requirements`.`customers_mv_v01` USING (`customer_id`)",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_coarser": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_finer": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_numeric_window": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.48",
+              "r_build_hash": "c952a4fcdf5d5c3e4085d1616a4baf4099a684ef",
+              "u_build_hash": "e7b71820c240422f6265121a9b10632c59dc8858"
+            }
+          },
+          "dbsql_preview": {
+            "cluster_spark_version": null,
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "orders_to_customers",
+                    "MANY TO ONE RELATIONSHIP TO `my_catalog`.`metric_views_dbr_version_requirements`.`customers_mv_v01` USING (`customer_id`)",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_coarser": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_finer": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_numeric_window": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.49",
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "75dd66abf2b18f8cf0dd3dfef072f838593b4f78"
+            }
+          },
+          "serverless_env3": {
+            "cluster_spark_version": null,
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "orders_to_customers",
+                    "MANY TO ONE RELATIONSHIP TO `my_catalog`.`metric_views_dbr_version_requirements`.`customers_mv_v01` USING (`customer_id`)",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_coarser": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_finer": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_numeric_window": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          },
+          "serverless_env6": {
+            "cluster_spark_version": null,
+            "operations": {
+              "describe_mv_with_relationship": {
+                "constraint_rows": [
+                  [
+                    "# Constraints",
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "orders_to_customers",
+                    "MANY TO ONE RELATIONSHIP TO `my_catalog`.`metric_views_dbr_version_requirements`.`customers_mv_v01` USING (`customer_id`)",
+                    "",
+                    ""
+                  ]
+                ],
+                "ok": true,
+                "relationship_visible": true
+              },
+              "read_derived_names": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_basic_measure_only": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_coarser": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_lod_finer": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_numeric_window": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_basic": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v01_with_relationship": {
+                "numbers_match": true,
+                "ok": true
+              },
+              "read_v11_basic": {
+                "numbers_match": true,
+                "ok": true
+              }
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          }
+        }
+      },
+      "finding": "Full DBR 19+ metric view read support (with verified numbers): dbr19, serverless_env3, serverless_env6, dbsql_current, dbsql_preview. Attaching a DBR 19+ UC relationship constraint to a YAML 0.1 metric view did NOT break DBR 16.4 LTS SELECT queries. Querying only a basic measure on an LOD YAML 1.1 view failed on DBR 16.4 LTS and failed on DBR 18 LTS.",
+      "question": "Which computes can query each metric view shape, and does a UC relationship constraint or DBR 19+ YAML feature break older DBR readers?",
+      "recorded_at": "2026-12-18T15:46:21+00:00",
+      "status": "pass"
+    },
+    "04_query_time_joins_by_compute": {
+      "claim_source": "https://docs.databricks.com/aws/en/uc-semantics/metric-views/user-joins",
+      "evidence": {
+        "by_compute": {
+          "dbr16": {
+            "cluster_spark_version": "16.4.x-scala2.13",
+            "error": "[METRIC_VIEW_JOIN_NOT_SUPPORTED] [METRIC_VIEW_JOIN_NOT_SUPPORTED] The metric view is not allowed to use joins. plan: Join Inner, (region#421 = region#427)",
+            "fanout_prevented_and_exact": false,
+            "ok": false,
+            "runtime_version": {
+              "dbr_version": "16.4.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+              "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+            }
+          },
+          "dbr18": {
+            "cluster_spark_version": "18.x-scala2.13",
+            "error": "[METRIC_VIEW_JOIN_NOT_SUPPORTED] [METRIC_VIEW_JOIN_NOT_SUPPORTED] The metric view is not allowed to use joins. plan: Join Inner, (region#647 = region#657)",
+            "fanout_prevented_and_exact": false,
+            "ok": false,
+            "runtime_version": {
+              "dbr_version": "18.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "82622bcb640f0a4a0d80af076e9c9bb4910ba65f",
+              "u_build_hash": "8e1f7c356fc4ccd8cd96a67a5ee767fc2f825fa4"
+            }
+          },
+          "dbr19": {
+            "cluster_spark_version": "19.x-scala2.13",
+            "fanout_prevented_and_exact": true,
+            "ok": true,
+            "rows": {
+              "East": [
+                1350.0,
+                450.0,
+                3,
+                3,
+                9
+              ],
+              "West": [
+                2400.0,
+                1200.0,
+                3,
+                2,
+                6
+              ]
+            },
+            "runtime_version": {
+              "dbr_version": "19.x-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "771e90e25a36d45956685f588f506dd06b5e2ac1",
+              "u_build_hash": "03da35d9e46c14b48b772a609badad9836d41b7d"
+            }
+          },
+          "dbsql_current": {
+            "cluster_spark_version": null,
+            "fanout_prevented_and_exact": true,
+            "ok": true,
+            "rows": {
+              "East": [
+                1350.0,
+                450.0,
+                3,
+                3,
+                9
+              ],
+              "West": [
+                2400.0,
+                1200.0,
+                3,
+                2,
+                6
+              ]
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.48",
+              "r_build_hash": "c952a4fcdf5d5c3e4085d1616a4baf4099a684ef",
+              "u_build_hash": "e7b71820c240422f6265121a9b10632c59dc8858"
+            }
+          },
+          "dbsql_preview": {
+            "cluster_spark_version": null,
+            "fanout_prevented_and_exact": true,
+            "ok": true,
+            "rows": {
+              "East": [
+                1350.0,
+                450.0,
+                3,
+                3,
+                9
+              ],
+              "West": [
+                2400.0,
+                1200.0,
+                3,
+                2,
+                6
+              ]
+            },
+            "runtime_version": {
+              "dbr_version": null,
+              "dbsql_version": "2026.49",
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "75dd66abf2b18f8cf0dd3dfef072f838593b4f78"
+            }
+          },
+          "serverless_env3": {
+            "cluster_spark_version": null,
+            "fanout_prevented_and_exact": true,
+            "ok": true,
+            "rows": {
+              "East": [
+                1350.0,
+                450.0,
+                3,
+                3,
+                9
+              ],
+              "West": [
+                2400.0,
+                1200.0,
+                3,
+                2,
+                6
+              ]
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          },
+          "serverless_env6": {
+            "cluster_spark_version": null,
+            "fanout_prevented_and_exact": true,
+            "ok": true,
+            "rows": {
+              "East": [
+                1350.0,
+                450.0,
+                3,
+                3,
+                9
+              ],
+              "West": [
+                2400.0,
+                1200.0,
+                3,
+                2,
+                6
+              ]
+            },
+            "runtime_version": {
+              "dbr_version": "19.18.x-aarch64-photon-scala2.13",
+              "dbsql_version": null,
+              "r_build_hash": "79a0ca46b528129740cd8c113b09f8fd81ccb8d3",
+              "u_build_hash": "9b031756c9e42839037a838968089c103199adb4-dirty"
+            }
+          }
+        }
+      },
+      "finding": "Fanout-free query-time joins across two plain YAML 0.1 metric views (built on DBR 16.4 tables) succeeded with exact math (East: MEASURE=450.0 vs naive SUM=1350.0 across 9 joined rows; West: MEASURE=1200.0 vs naive SUM=2400.0 across 6 joined rows) on: dbr19, serverless_env3, serverless_env6, dbsql_current, dbsql_preview. Rejected on: dbr16, dbr18.",
+      "question": "Which computes can execute query-time JOINs with MEASURE() across two YAML 0.1 metric views over DBR 16.4 tables?",
+      "recorded_at": "2026-12-18T15:46:22+00:00",
+      "status": "pass"
+    },
+    "05_ongoing_dbr16_pipeline_writes": {
+      "claim_source": "Pipeline isolation hypothesis: no need to upgrade upstream ETL pipelines on DBR 16.4 LTS",
+      "evidence": {
+        "dml_operations": {
+          "delete_raw_tickets": "ok",
+          "insert_raw_orders": "ok",
+          "merge_raw_orders": "ok",
+          "update_raw_orders": "ok"
+        },
+        "mutate_cluster_spark_version": "16.4.x-scala2.13",
+        "mutate_runtime": {
+          "dbr_version": "16.4.x-scala2.13",
+          "dbsql_version": null,
+          "r_build_hash": "dc2e6375dce83adb81bbb2228b426591fd1913e3",
+          "u_build_hash": "2039674c421cf9c3e33f1ab193ff65ab50d67604"
+        },
+        "post_mutation_reads": {
+          "dbr19": {
+            "query_time_join_v01": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  1450.0,
+                  725.0,
+                  4,
+                  2,
+                  8
+                ],
+                "West": [
+                  2700.0,
+                  1350.0,
+                  4,
+                  2,
+                  8
+                ]
+              },
+              "ok": true
+            },
+            "read_derived_names": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": 725.0,
+                "West": 1350.0
+              },
+              "ok": true
+            },
+            "read_lod_finer": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  362.5
+                ],
+                "West": [
+                  1350.0,
+                  1350.0
+                ]
+              },
+              "ok": true
+            },
+            "read_numeric_window": {
+              "ok": true,
+              "row_count": 8
+            },
+            "read_v01_basic": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            },
+            "read_v01_with_relationship": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            }
+          },
+          "dbsql_current": {
+            "query_time_join_v01": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  1450.0,
+                  725.0,
+                  4,
+                  2,
+                  8
+                ],
+                "West": [
+                  2700.0,
+                  1350.0,
+                  4,
+                  2,
+                  8
+                ]
+              },
+              "ok": true
+            },
+            "read_derived_names": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": 725.0,
+                "West": 1350.0
+              },
+              "ok": true
+            },
+            "read_lod_finer": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  362.5
+                ],
+                "West": [
+                  1350.0,
+                  1350.0
+                ]
+              },
+              "ok": true
+            },
+            "read_numeric_window": {
+              "ok": true,
+              "row_count": 8
+            },
+            "read_v01_basic": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            },
+            "read_v01_with_relationship": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            }
+          },
+          "dbsql_preview": {
+            "query_time_join_v01": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  1450.0,
+                  725.0,
+                  4,
+                  2,
+                  8
+                ],
+                "West": [
+                  2700.0,
+                  1350.0,
+                  4,
+                  2,
+                  8
+                ]
+              },
+              "ok": true
+            },
+            "read_derived_names": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": 725.0,
+                "West": 1350.0
+              },
+              "ok": true
+            },
+            "read_lod_finer": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  362.5
+                ],
+                "West": [
+                  1350.0,
+                  1350.0
+                ]
+              },
+              "ok": true
+            },
+            "read_numeric_window": {
+              "ok": true,
+              "row_count": 8
+            },
+            "read_v01_basic": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            },
+            "read_v01_with_relationship": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            }
+          },
+          "serverless_env6": {
+            "query_time_join_v01": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  1450.0,
+                  725.0,
+                  4,
+                  2,
+                  8
+                ],
+                "West": [
+                  2700.0,
+                  1350.0,
+                  4,
+                  2,
+                  8
+                ]
+              },
+              "ok": true
+            },
+            "read_derived_names": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": 725.0,
+                "West": 1350.0
+              },
+              "ok": true
+            },
+            "read_lod_finer": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  362.5
+                ],
+                "West": [
+                  1350.0,
+                  1350.0
+                ]
+              },
+              "ok": true
+            },
+            "read_numeric_window": {
+              "ok": true,
+              "row_count": 8
+            },
+            "read_v01_basic": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            },
+            "read_v01_with_relationship": {
+              "fresh_numbers_match": true,
+              "got": {
+                "East": [
+                  725.0,
+                  4
+                ],
+                "West": [
+                  1350.0,
+                  4
+                ]
+              },
+              "ok": true
+            }
+          }
+        }
+      },
+      "finding": "Existing DBR 16.4 LTS pipelines keep writing with zero changes. INSERT, UPDATE, MERGE, and DELETE against underlying Delta tables all succeeded on Classic DBR 16.4 LTS while DBR 19+ metric views and UC relationship constraints sat on top, and DBR 19, Serverless Notebook, and Serverless SQL Warehouses immediately reflected the updated totals (East=725.0, West=1350.0; finer LOD avg_customer_spend East=362.5, West=1350.0; query-time join fanout-free).",
+      "question": "Can existing DBR 16.4 LTS pipelines keep running INSERT/UPDATE/MERGE/DELETE on underlying tables after DBR 19+ metric views and relationships are defined?",
+      "recorded_at": "2026-12-18T15:46:23+00:00",
+      "status": "pass"
+    },
+    "06_downstream_materialization_bridge": {
+      "claim_source": "Minimum-upgrade workflow architecture: append one modern task instead of migrating legacy pipelines",
+      "evidence": {
+        "bridge_table_details": {
+          "ctas_bridge_dbr19": {
+            "format": "delta",
+            "minReaderVersion": 3,
+            "minWriterVersion": 7,
+            "tableFeatures": [
+              "appendOnly",
+              "catalogManaged",
+              "clustering",
+              "deletionVectors",
+              "domainMetadata",
+              "inCommitTimestamp",
+              "invariants",
+              "rowTracking",
+              "v2Checkpoint",
+              "vacuumProtocolCheck"
+            ]
+          },
+          "ctas_bridge_dbsql": {
+            "format": "delta",
+            "minReaderVersion": "3",
+            "minWriterVersion": "7",
+            "tableFeatures": "[\"appendOnly\",\"catalogManaged\",\"clustering\",\"deletionVectors\",\"domainMetadata\",\"inCommitTimestamp\",\"invariants\",\"rowTracking\",\"v2Checkpoint\",\"vacuumProtocolCheck\"]"
+          }
+        },
+        "ctas_by_compute": {
+          "dbr16": {
+            "ctas_from_lod": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Invalid YAML version: 1.1. SQLSTATE: 42K0E",
+            "ctas_from_query_time_join": "[METRIC_VIEW_JOIN_NOT_SUPPORTED] [METRIC_VIEW_JOIN_NOT_SUPPORTED] The metric view is not allowed to use joins. plan: Join Inner, (region#1035 = region#1041)",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "dbr18": {
+            "ctas_from_lod": "[METRIC_VIEW_INVALID_VIEW_DEFINITION] [METRIC_VIEW_INVALID_VIEW_DEFINITION] The metric view definition is invalid. Reason: Failed to parse YAML: Unrecognized field \"partition\" (class com.databricks.sql.serde.v11.Column",
+            "ctas_from_query_time_join": "[METRIC_VIEW_JOIN_NOT_SUPPORTED] [METRIC_VIEW_JOIN_NOT_SUPPORTED] The metric view is not allowed to use joins. plan: Join Inner, (region#1393 = region#1405)",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "dbr19": {
+            "ctas_from_lod": "ok",
+            "ctas_from_query_time_join": "ok",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "dbsql_current": {
+            "ctas_from_lod": "ok",
+            "ctas_from_query_time_join": "ok",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "dbsql_preview": {
+            "ctas_from_lod": "ok",
+            "ctas_from_query_time_join": "ok",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "serverless_env3": {
+            "ctas_from_lod": "ok",
+            "ctas_from_query_time_join": "ok",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          },
+          "serverless_env6": {
+            "ctas_from_lod": "ok",
+            "ctas_from_query_time_join": "ok",
+            "ctas_from_rel": "ok",
+            "ctas_from_v01": "ok"
+          }
+        },
+        "dbr16_bridge_compat": {
+          "read_ctas_bridge_dbr19": "ok",
+          "read_ctas_bridge_dbsql": "ok",
+          "read_ctas_bridge_lod_dbr19": "ok",
+          "write_compat_ctas_bridge_dbr19": "ok",
+          "write_compat_ctas_bridge_dbsql": "ok",
+          "write_compat_ctas_bridge_lod_dbr19": "ok"
+        },
+        "dbr18_bridge_compat": {
+          "read_ctas_bridge_dbr19": "ok",
+          "read_ctas_bridge_dbsql": "ok",
+          "read_ctas_bridge_lod_dbr19": "ok",
+          "write_compat_ctas_bridge_dbr19": "ok",
+          "write_compat_ctas_bridge_dbsql": "ok",
+          "write_compat_ctas_bridge_lod_dbr19": "ok"
+        }
+      },
+      "finding": "Bridge pattern works: CTAS Delta tables materialized from DBR 19+ query-time joins and LOD metric views by DBR 19 and Serverless SQL were both readable from Classic DBR 16.4 LTS (write-back compat on DBR 16.4: DBR19-CTAS=ok, DBSQL-CTAS=ok). DBR 16.4 LTS itself could CTAS from YAML 0.1 MVs and could CTAS from YAML 0.1 MVs carrying a UC relationship.",
+      "question": "Can a single Serverless/DBR 19 task materialize DBR 19+ metric view results via CTAS into Delta tables readable by downstream DBR 16.4 LTS jobs?",
+      "recorded_at": "2026-12-18T15:46:23+00:00",
+      "status": "pass"
+    }
+  }
+}
