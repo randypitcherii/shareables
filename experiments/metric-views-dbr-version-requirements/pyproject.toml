@@ -1,0 +1,25 @@
+[project]
+name = "metric-views-dbr-version-requirements"
+version = "0.1.0"
+description = "Experiment: which stages of a data pipeline strictly require DBR 19+ for Databricks Metric Views features?"
+requires-python = ">=3.11"
+dependencies = [
+    "databricks-sdk>=0.40.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+markers = [
+    "infrastructure: Tests requiring live Databricks compute and Unity Catalog access",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
