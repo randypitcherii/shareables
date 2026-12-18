@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(sys.argv[0] if sys.argv and s
 from databricks.sdk import WorkspaceClient  # noqa: E402
 
 from rpw_lakewatch import VERSION  # noqa: E402
+from rpw_lakewatch.content_library import summary
 from rpw_lakewatch.errors import SetupError, unexpected  # noqa: E402
 from rpw_lakewatch.platform import Platform  # noqa: E402
 from rpw_lakewatch.state import Action, Observed, decide  # noqa: E402
@@ -81,6 +82,7 @@ def stop_error(code: str, plan_notes: list[str], a, ctx: dict, envs: list[str] |
 def run(a) -> dict:
     w = WorkspaceClient(product=PRODUCT, product_version=VERSION)
     p = Platform(w)
+    log("content_library", **summary(w))
     ctx = {**p.facts(), "bundle_version": VERSION, "catalog": a.catalog, "schema": a.schema,
            "warehouse_id": a.warehouse_id, "dry_run": a.dry_run}
 

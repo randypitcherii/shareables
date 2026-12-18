@@ -223,3 +223,26 @@ The setup logic lives in `src/rpw_lakewatch/`:
 Lakewatch rules and environments are not yet bundle resource types. When they
 are, `rules/*.yml` and the environment step should move into `resources/`,
 and the matching Python can be deleted.
+
+## Content Library
+
+Setup (including dry-run) logs a read-only `content_library` summary. SDK ≥0.178.0 pages through the [public list API](https://docs.databricks.com/api/lakewatch/v1/content-library-rule); filtering by title, resource or available pack metadata happens locally. A failed read logs `unavailable` and never changes the setup decision. Only explicit inspection fetches a full template.
+
+On Dec 18, 2026, 46 Databricks entries included long-lived tokens, denied IPs, disabled ACL controls and workspace configuration changes. `related` maps these topics to custom rule suffixes, not identical SQL. `other_candidates` includes additional coverage such as secrets enumeration and notebook downloads, not a verified count of unique detections. Keep the nine custom rules: they compare control snapshots and IP list scope, baseline principal subnets and suppress noisy repeat events. No library detections are installed by discovery.
+
+With your workspace profile selected, run from this directory (keep exports outside `rules/`):
+
+```bash
+export PYTHONPATH=src
+uv run python -m rpw_lakewatch.content_library
+uv run python -m rpw_lakewatch.content_library long_lived_token_created > template.yaml
+uv run python -m rpw_lakewatch.content_library long_lived_token_created --format custom > custom.tf
+uv run python -m rpw_lakewatch.content_library long_lived_token_created --format import --installed "rules/$RULE_ID" > import.tf
+```
+
+Choose **one** Terraform path with [provider 1.148.0](https://registry.terraform.io/providers/databricks/databricks/1.148.0/docs/resources/lakewatch_rule):
+
+- **Custom copy:** supply string variables `catalog`, `schema`, and `warehouse_id` for batch SQL. Review table bindings, permissions and the disabled schedule. Terraform owns the copied SQL; review future template changes manually.
+- **Existing UI install:** use its [rule name](https://docs.databricks.com/api/lakewatch/v1/rule), not the template UUID. In an empty Terraform directory with the provider configured, run `terraform plan -generate-config-out=installed.tf` (Terraform ≥1.5). Match the installed settings, retain `content_resource_id`, omit `batch.sql` for library-managed SQL and keep the warehouse. Review the plan for import only before applying. Manage schedule or severity separately; declare customized SQL explicitly to take ownership.
+
+No direct Terraform install by library ID, automatic deployed SQL refresh or revision pinning. Review `terraform plan` before applying either path.

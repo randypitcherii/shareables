@@ -23,7 +23,7 @@ resources:
         - environment_key: demo
           spec:
             environment_version: "4"
-            dependencies: ["databricks-sdk>=0.167.0", "pyyaml>=6"]
+            dependencies: ["databricks-sdk>=0.178.0", "pyyaml>=6"]
       tasks:
         - task_key: cloudtrail
           environment_key: demo

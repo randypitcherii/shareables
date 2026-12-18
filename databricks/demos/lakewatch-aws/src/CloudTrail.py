@@ -1,13 +1,14 @@
 # Databricks notebook source
-# ruff: noqa: F821  -- Databricks supplies spark, display and dbutils.
 # MAGIC %md
 # MAGIC # AWS CloudTrail → Lakewatch
 # MAGIC **Synthetic events only.** Compare the source records with the output of Databricks' built-in `aws_cloudtrail` parser. No AWS account access required.
 
 # COMMAND ----------
+# ruff: noqa: F821  -- Databricks supplies spark, display and dbutils.
 import hashlib
 import re
 import time
+from contextlib import contextmanager
 
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.service import lakewatch as lw
@@ -31,7 +32,7 @@ print(f"{ns} • {parser.parser_name} v{parser.latest_version}")
 # COMMAND ----------
 # MAGIC %md
 # MAGIC ## 1 · Seed four example management events once
-# MAGIC Keep the Delta table intact across runs so ingestion can resume from its checkpoint.
+# MAGIC Reuse the same four IDs on reruns. No scheduled job is needed.
 
 # COMMAND ----------
 spark.sql(f"CREATE SCHEMA IF NOT EXISTS {ns}")
@@ -86,7 +87,7 @@ display(
 # COMMAND ----------
 # MAGIC %md
 # MAGIC ## 3 · Compare the preview with native ingestion
-# MAGIC Choose **native = true** to register a Lakewatch folder and create a recurring datasource. Leave it off for the readout without scheduling ingestion.
+# MAGIC By default, check the SQL preview without scheduling anything. **native = true** uses a temporary datasource on first ingestion, then reuses its saved output.
 
 # COMMAND ----------
 dbutils.widgets.text("native", "false")
@@ -114,11 +115,34 @@ def datasource_spec(catalog, schema, warehouse, parser):
                 target_table=output,
             )
         ],
-        schedule=lw.Schedule(enabled=True, at_least_every="5m"),
+        schedule=lw.Schedule(enabled=True, at_least_every="1d"),
     )
 
 
-if dbutils.widgets.get("native") == "true":
+@contextmanager
+def temporary_source(api, desired):
+    # Lakewatch requires a cadence and starts ingestion at creation. Never adopt
+    # or delete a datasource discovered by name, even after a create timeout.
+    created = api.create_datasource(desired)
+    try:
+        print("Temporary ingestion:", created.name)
+        yield
+    finally:
+        api.delete_datasource(created.name)
+        print("Removed temporary datasource:", created.name)
+
+
+def batch_ready(parsed, raw_ids):
+    if not spark.catalog.tableExists(parsed):
+        return False
+    ids = spark.table(parsed).select("eventID")
+    if ids.exceptAll(raw_ids).take(1):
+        raise ValueError("Unexpected or duplicate event IDs in parsed output")
+    return not raw_ids.exceptAll(ids).take(1)
+
+
+native = dbutils.widgets.get("native") == "true"
+if native:
     folders = w.api_client.do(
         "GET", path, query={"catalog_name": catalog, "page_size": 100}
     )
@@ -127,73 +151,37 @@ if dbutils.widgets.get("native") == "true":
             "POST", path, body={"catalog_name": catalog, "schema_name": schema}
         )
     desired = datasource_spec(catalog, schema, warehouse, parser)
-    name = desired.datasource_name
-    existing = next(
-        (
-            d
-            for d in w.lakewatch.list_datasources(catalog, schema_name=schema)
-            if d.datasource_name == name
-        ),
-        None,
-    )
-    if existing is None:
-        existing = w.lakewatch.create_datasource(desired)
-    actual = w.lakewatch.get_datasource(existing.name)
-    if (
-        not actual.existing_table
-        or (actual.existing_table.catalog, actual.existing_table.schema)
-        != (catalog, schema)
-        or actual.existing_table.name != "rpw_raw"
-        or not any(
-            ref.id == parser.parser_id
-            and ref.effective_target_table == desired.parsers[0].target_table
-            for ref in actual.parsers or []
-        )
+    if any(
+        d.datasource_name == desired.datasource_name
+        for d in w.lakewatch.list_datasources(catalog, schema_name=schema)
     ):
-        raise ValueError(
-            "Existing datasource differs from the demo; choose another schema"
+        raise RuntimeError(
+            f"{ns}.{desired.datasource_name} already exists and may still incur charges. Review it in Lakewatch or use a fresh schema. Nothing was stopped."
         )
-    print(actual.name)
     parsed = ns + ".aws_cloudtrail"
     raw_ids = spark.table(ns + ".rpw_raw").select("eventID")
-    for attempt in range(60):
+    if not batch_ready(parsed, raw_ids):
         if spark.catalog.tableExists(parsed):
-            ids = spark.table(parsed).select("eventID")
-            if not raw_ids.exceptAll(ids).take(1):
-                if ids.exceptAll(raw_ids).take(1):
-                    raise ValueError(
-                        "Unexpected or duplicate event IDs in parsed output"
-                    )
-                break
-        time.sleep(10)
-    else:
-        raise TimeoutError("Check the Lakewatch datasource run history for " + name)
+            raise ValueError("Incomplete existing output. Use a fresh demo schema.")
+        with temporary_source(w.lakewatch, desired):
+            for attempt in range(60):
+                if batch_ready(parsed, raw_ids):
+                    break
+                time.sleep(10)
+            else:
+                raise TimeoutError("No complete CloudTrail batch after ten minutes")
     display(
         spark.sql(
             f"SELECT time, eventName, lw_observables FROM {parsed} ORDER BY eventName"
         )
     )
 else:
-    print("SQL preview only • no native ingestion requested")
+    print("One-time SQL batch • no native datasource created")
 
 # COMMAND ----------
 # MAGIC %md
-# MAGIC ## 4 · Check for Databricks-authored rules
-# MAGIC In [Content library](https://docs.databricks.com/aws/en/lakewatch/content-library), filter by **rpw_aws_management_events**, import compatible rules into this folder, then rerun this cell. Only rules with a Content Library ID count.
-
-# COMMAND ----------
-installed = [
-    r
-    for r in w.lakewatch.list_rules(
-        catalog, schema_name=schema, view=lw.RuleView.RULE_VIEW_FULL
-    )
-    if r.content_resource_id
-]
-print(f"{len(installed)} library rules in {ns}")
-# COMMAND ----------
-# MAGIC %md
-# MAGIC ## 5 · Replay the installed SQL over the synthetic batch
-# MAGIC This is a one-time SQL evaluation, not an alert. The full batch replaces Lakewatch's scheduled time window. Only the six reviewed SQL templates can run. A changed template needs review before replay.
+# MAGIC ## 4 · Check six Content Library rules once
+# MAGIC Read the reviewed templates directly. No rule imports, alerts or schedules. The synthetic batch replaces the scheduled time window.
 
 # COMMAND ----------
 reviewed = {
@@ -215,26 +203,31 @@ def replay_query(name, query, table):
     return query.replace("IN_TIMERANGE(time)", "time IS NOT NULL")
 
 
-if dbutils.widgets.get("native") == "true":
+def check_batch(api, sql, table):
+    rules = {
+        r.resource: r.name
+        for r in api.list_content_library_rules()
+        if r.resource in reviewed
+    }
+    missing = reviewed.keys() - rules.keys()
+    if missing:
+        raise ValueError("Missing Content Library rules: " + ", ".join(sorted(missing)))
     results = []
-    table = f"`{catalog}`.`{schema}`.`aws_cloudtrail`"
-    for rule in sorted(installed, key=lambda r: r.rule_name):
-        if rule.rule_name not in reviewed:
-            continue
-        query = replay_query(rule.rule_name, rule.batch.sql.query, table)
+    for name in sorted(reviewed):
+        template = api.get_content_library_rule(rules[name]).template
+        query = replay_query(name, template.batch.sql.query, "{{table.events}}")
         if query is None:
             raise ValueError(
-                f"Review the SQL and source table for {rule.rule_name} before replay"
+                f"Review changed Content Library SQL for {name} before replay"
             )
-        results.append(
-            (rule.rule_name, spark.sql(query).count(), bool(rule.schedule.enabled))
-        )
-    if results:
-        display(
-            spark.createDataFrame(
-                results, ["library_rule", "matching_rows", "schedule_enabled"]
-            ).orderBy("library_rule")
-        )
-    missing = reviewed.keys() - {row[0] for row in results}
-    if missing:
-        print("Not installed in this folder:", ", ".join(sorted(missing)))
+        results.append((name, sql(query.replace("{{table.events}}", table)).count()))
+    return results
+
+
+source = "aws_cloudtrail" if native else "rpw_preview"
+results = check_batch(w.lakewatch, spark.sql, f"`{catalog}`.`{schema}`.`{source}`")
+display(
+    spark.createDataFrame(results, ["library_rule", "matching_rows"]).orderBy(
+        "library_rule"
+    )
+)
