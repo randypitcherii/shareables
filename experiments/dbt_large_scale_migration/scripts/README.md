@@ -9,3 +9,5 @@ Use the parent Makefile. `verify.py` compares the active Google account with Big
 5. `make routing` → `05_routing.py`: audit 12 synthetic inputs with the same small model and compare all usage to the subset retained by the gate. No Jev or conversion calls in this comparison. Individual latencies overlap; don't add them to infer wall time.
 
 The two inference targets require access to the specified hosted model. `make inventory` and `make build` do not. Local Git commits require configured author details. Keep `.work` private: logs and dbt artifacts contain environment details. Repeated runs replace the corresponding JSON row; regenerate dependent rows after changing fixtures.
+
+Run `make charts` to regenerate both charts and the tables from the saved JSON without warehouse access.

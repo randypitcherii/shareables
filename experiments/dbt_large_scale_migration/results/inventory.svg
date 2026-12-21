@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 388" width="900" height="388" role="img">
+<title>Extra checks flagged 1,200 of 12,000 models</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="26" y="40" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#172D3A">Extra checks flagged 1,200 of 12,000 models</text>
+<text x="26" y="69" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#455D6B">Each track represents the full synthetic project. The last three groups needed custom fixes.</text>
+<text x="26" y="114" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#172D3A">Unchanged</text>
+<rect x="255" y="98" width="370" height="20" fill="#EAF0F2"/>
+<rect x="255" y="98" width="259.00" height="20" fill="#006E67"/>
+<text x="644" y="114" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#172D3A">8,400 models</text>
+<text x="777" y="114" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172D3A">70%</text>
+<text x="26" y="162" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#172D3A">Automatic rewrite</text>
+<rect x="255" y="146" width="370" height="20" fill="#EAF0F2"/>
+<rect x="255" y="146" width="74.00" height="20" fill="#006E67"/>
+<text x="644" y="162" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#172D3A">2,400 models</text>
+<text x="777" y="162" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172D3A">20%</text>
+<text x="26" y="210" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#172D3A">Host function</text>
+<rect x="255" y="194" width="370" height="20" fill="#EAF0F2"/>
+<rect x="255" y="194" width="25.90" height="20" fill="#006E67"/>
+<text x="644" y="210" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#172D3A">840 models</text>
+<text x="777" y="210" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172D3A">7%</text>
+<text x="26" y="258" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#172D3A">Lost aggregate limit</text>
+<rect x="255" y="242" width="370" height="20" fill="#EAF0F2"/>
+<rect x="255" y="242" width="7.40" height="20" fill="#006E67"/>
+<text x="644" y="258" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#172D3A">240 models</text>
+<text x="777" y="258" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172D3A">2%</text>
+<text x="26" y="306" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#172D3A">Dynamic infinity check</text>
+<rect x="255" y="290" width="370" height="20" fill="#EAF0F2"/>
+<rect x="255" y="290" width="3.70" height="20" fill="#006E67"/>
+<text x="644" y="306" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#172D3A">120 models</text>
+<text x="777" y="306" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172D3A">1%</text>
+<text x="26" y="368" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#455D6B">Row 01  /  SQLGlot 30.40.0  ·  0 native warnings or errors  ·  Tests excluded from model counts</text>
+</svg>

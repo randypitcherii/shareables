@@ -34,3 +34,7 @@ routing: verify ## Measure token use for 12 model assessments (billable inferenc
 lint: ## Check Python source and formatting
 	uv run ruff check scripts tests
 	uv run ruff format --check scripts tests
+.PHONY: charts check
+charts: ## Refresh SVG charts and accessible tables from saved results
+	$(RUN) scripts/charts.py
+check: lint test ## Run offline quality checks
