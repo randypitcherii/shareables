@@ -1,0 +1,10 @@
+[project]
+name = "dbt-large-scale-migration"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["sqlglot>=27", "dbt-databricks>=1.10,<2", "python-dotenv", "jinja2"]
+[dependency-groups]
+dev = ["pytest", "ruff"]
+[tool.pytest.ini_options]
+pythonpath = ["scripts", "scripts/migration"]
+markers = ["infrastructure: queries both warehouses"]
