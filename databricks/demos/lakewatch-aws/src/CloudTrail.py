@@ -197,6 +197,16 @@ reviewed = {
 def replay_query(name, query, table):
     if not query.startswith("FROM " + table + "\n"):
         return None
+    # Restore only the numeric literals covered by the original fingerprints.
+    thresholds = {
+        "aws_cloud_trail_password_policy_discovery": 2,
+        "aws_cloud_trail_password_spraying": 10,
+        "aws_console_root_login_failed": 5,
+        "aws_macie_evasion": 5,
+        "aws_unsuccessful_mfa_attempt": 2,
+    }
+    if name in thresholds:
+        query = query.replace("{{threshold}}", str(thresholds[name]))
     template = query.replace(table, "{table}", 1)
     if hashlib.sha256(template.encode()).hexdigest() != reviewed.get(name):
         return None
