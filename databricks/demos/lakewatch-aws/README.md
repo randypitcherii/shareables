@@ -16,7 +16,7 @@ make validate
 make run
 ```
 
-Open the notebook output. Expect four event IDs and one matching row across six rules. The notebook reads [Content Library](https://docs.databricks.com/aws/en/lakewatch/content-library) SQL directly, verifies each template fingerprint and substitutes the synthetic batch for its scheduled time window. It does not install rules or generate alerts.
+Open the notebook output. Expect four event IDs and one matching row across six rules. The notebook reads [Content Library](https://docs.databricks.com/aws/en/lakewatch/content-library) SQL directly, fills `{{threshold}}` with the previously reviewed demo value where needed, verifies each resulting SQL fingerprint and substitutes the synthetic batch for its scheduled time window. It does not install rules or generate alerts.
 
 | Library rule | Expected matching rows |
 |---|---:|

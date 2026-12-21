@@ -70,6 +70,20 @@ class DatasourceTest(unittest.TestCase):
         self.assertIsNone(replay("demo", query + " LIMIT 1", "events"))
         self.assertIsNone(replay("other", query, "events"))
 
+        name = "aws_cloud_trail_password_spraying"
+        suffix = "\n|> WHERE match_count >= "
+        ns["reviewed"][name] = hashlib.sha256(
+            (template + suffix + "10").encode()
+        ).hexdigest()
+        parameterized = query + suffix + "{{threshold}}"
+        literal = query + suffix + "10"
+        self.assertIsNotNone(replay(name, literal, "events"))
+        self.assertEqual(
+            replay(name, parameterized, "events"), replay(name, literal, "events")
+        )
+        self.assertIsNone(replay(name, parameterized + " LIMIT 1", "events"))
+        self.assertIsNone(replay(name, query + suffix + "1", "events"))
+
 
 class OneTimeTest(unittest.TestCase):
     def setUp(self):
