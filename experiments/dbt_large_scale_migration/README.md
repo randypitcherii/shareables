@@ -48,6 +48,14 @@ The first `build -x` stopped after seven successes (14.846 s). The first retry r
 
 The four conversion calls used **528 input + 122 output** tokens ($0.001138 at assumed $1/$5 per million). Jev added **1,368 input + 324 output** tokens, price unknown. These are separate from row 05 and exclude orchestration. No claim about net project cost: classifier overhead alone can outweigh savings on small samples.
 
+## Use this on your project
+
+Copy the [dbt warehouse migration skill](skills/dbt-warehouse-migration/SKILL.md) with its scripts into your agent’s skills directory. Start with a compiled BigQuery manifest. The skill keeps the assessment, then refreshes a standalone HTML report after each Databricks build or retry, including failed attempts with valid artifacts.
+
+**Preview without credentials:** after `make setup`, run `make report`. Open `assessment.html` and `report.html` in the printed directory, or inspect `001.html` through `004.html` for each checkpoint. This replays the recorded experiment; it does not run dbt or inference.
+
+[Assessment screenshot](docs/assessment.png) · [Build progress screenshot](docs/progress.png)
+
 ## Reproduce
 
 1. Install `uv`, Git, Google Cloud CLI with `bq`, and Databricks CLI. Use OAuth accounts with BigQuery query permission and a disposable writable catalog on Databricks. The latter needs schema, table, view and function creation. No permanent source dataset is created.
