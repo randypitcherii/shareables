@@ -6,5 +6,5 @@ dependencies = ["sqlglot>=27", "dbt-databricks>=1.10,<2", "python-dotenv", "jinj
 [dependency-groups]
 dev = ["pytest", "ruff"]
 [tool.pytest.ini_options]
-pythonpath = ["scripts", "scripts/migration"]
+pythonpath = ["scripts", "scripts/migration", "skills/dbt-warehouse-migration/scripts"]
 markers = ["infrastructure: queries both warehouses"]

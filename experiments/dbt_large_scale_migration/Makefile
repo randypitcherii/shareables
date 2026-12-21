@@ -32,9 +32,15 @@ routing: verify ## Measure token use for 12 model assessments (billable inferenc
 	$(RUN) scripts/migration/05_routing.py
 .PHONY: lint
 lint: ## Check Python source and formatting
-	uv run ruff check scripts tests
-	uv run ruff format --check scripts tests
+	uv run ruff check scripts tests skills
+	uv run ruff format --check scripts tests skills
 .PHONY: charts check
 charts: ## Refresh SVG charts and accessible tables from saved results
 	$(RUN) scripts/charts.py
 check: lint test ## Run offline quality checks
+
+REPORT = skills/dbt-warehouse-migration/scripts/report.py
+.PHONY: report
+report: ## Replay recorded checkpoints into a fresh private directory
+	@mkdir -p .work; out=$$(mktemp -d .work/report.XXXXXX); \
+	$(RUN) $(REPORT) --out "$$out" replay results/matrix_results.json && echo "$$out"

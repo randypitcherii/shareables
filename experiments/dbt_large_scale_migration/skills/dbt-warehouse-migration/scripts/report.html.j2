@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dbt migration · {{ 'Build progress' if history else 'Source assessment' }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172D3A;background:#f2f5f6;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1120px;margin:auto;padding:32px 38px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header,b{font-weight:700}header{font-size:13px;letter-spacing:1.6px;color:#006E67;text-transform:uppercase}header span{color:#595080}h1{font-size:35px;letter-spacing:-1px;margin:20px 0 4px;line-height:1.16}p,footer{color:#455D6B;margin:6px 0}section{border:1px solid #d8e2e5;background:white;border-radius:16px;padding:22px 26px;margin:18px 0}h2{font-size:20px;margin:0 0 8px}footer,small,summary{font-size:14px}summary{cursor:pointer;color:#006E67;font-weight:650}table{border-collapse:collapse;width:100%;text-align:right}th,td{padding:10px 6px;border-bottom:1px solid #e4eaee;white-space:nowrap}th{font-size:14px;color:#455D6B}th:first-child,td:first-child{text-align:left;padding-left:0}tr:last-child td{border:0}.bar{width:43%}.run{width:21%}i{display:block;background:#eaf0f2;height:15px;border-radius:3px;overflow:hidden}i:before{display:block;content:'';height:100%;width:var(--w);background:#006E67}.time i:before{background:#595080}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}.metrics div{padding:14px 20px;background:white;border:1px solid #d8e2e5;border-radius:12px;color:#455D6B;font-size:14px}.metrics b{display:block;color:#006E67;font-size:28px}aside{border-left:4px solid #595080;padding:8px 16px;margin:15px 0;background:#edeaf6;color:#393058}.scroll{overflow:auto}details{margin:12px 0}footer{margin-top:14px} @media(max-width:700px){main{padding:18px}header{flex-wrap:wrap}h1{font-size:27px}.metrics{grid-template-columns:1fr}section{padding:15px}.bar,.run{min-width:100px}}
+</style>
+<body><main><header>dbt &nbsp; / &nbsp; BigQuery → Databricks SQL <span>{{ 'Experiment replay' if demo else 'Migration report' }} &nbsp; · &nbsp; {{ '%02d'|format(history|length) }}</span></header>
+{% macro bar(n,max) -%}<i aria-hidden="true" style="--w:{{ n*100/max if max else 0 }}%"></i>{%- endmacro %}
+{% macro inventory() %}
+<section><h2>How much SQL needs attention?</h2><p>Each bar shows a share of the full source inventory. No warehouse execution is implied.</p>
+<div class="scroll"><table><thead><tr><th>SQLGlot assessment</th><th class="bar">Share of models</th><th>Models</th><th>Percent</th></tr></thead><tbody>
+{% for code,label in labels.items() if counts.get(code) %}<tr><td>{{ label }}</td><td>{{ bar(counts[code],total) }}</td><td><b>{{ '{:,}'.format(counts[code]) }}</b></td><td>{{ '%.1f'|format(counts[code]*100/total) }}%</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endmacro %}
+{% if not history %}
+<h1>{{ '{:,}'.format(total-easy) }} of {{ '{:,}'.format(total) }} models need a closer look</h1>
+<p>{{ 'Synthetic source inventory' if demo else 'Source inventory' }} · {{ tests }} tests ({{ test_unknown }} unassessed) · {{ macros }} project macros · {{ counts.get('unknown',0) }} models without compiled SQL</p>
+<div class="metrics"><div><b>{{ '{:,}'.format(easy) }}</b>Unchanged or simple rewrites</div><div><b>{{ '{:,}'.format(total-easy-counts.get('unknown',0)) }}</b>Flagged by static checks</div><div><b>Not measured</b>Destination build success</div></div>
+{{ inventory() }}
+<aside><b>Next:</b> Review lost clauses and missing functions before accepting rewrites. Check dynamic macros at their call sites.</aside>
+<footer>Source: {{ 'recorded 12,000-model fixture · row 01' if demo else 'BigQuery dbt manifest · compiled SQL only' }}. A clean translation does not establish data parity.</footer>
+{% else %}
+{% set last=history[-1] %}
+<h1>{{ last.passed }} of {{ scope }} models last built successfully</h1>
+<p>{{ 'Live validation sample · eight views, one seed and one test. Separate from the 12,000-model assessment.' if demo else 'Latest observed status per model across checkpoints. A partial retry does not revalidate unchanged nodes.' }}</p>
+<div class="metrics"><div><b>{{ last.failed }}</b>Model failures</div><div><b>{{ scope-last.passed-last.failed }}</b>Pending or skipped models</div><div><b>{{ last.tests }} passed · {{ test_issues }} issues</b>Latest observed test results</div></div>
+<section><h2>What changed after each fix?</h2><p>Green bars show successful models out of {{ scope }}. Purple bars show elapsed time relative to the longest run.</p>
+{% set longest=history|map(attribute='seconds')|max %}
+<div class="scroll"><table><thead><tr><th>Checkpoint</th><th class="run">Models passing</th><th>Passed</th><th>New</th><th>Lost</th><th>Nodes run</th><th class="run">Elapsed time</th><th>Seconds</th></tr></thead><tbody>
+{% for r in history %}<tr><td>{{ loop.index }} · {{ r.stage }}</td><td>{{ bar(r.passed,scope) }}</td><td><b>{{ r.passed }}</b></td><td>+{{ r.new }}</td><td>{{ r.regressed }}</td><td>{{ r.attempted }}</td><td class="time">{{ bar(r.seconds,longest) }}</td><td><b>{{ '%.3f'|format(r.seconds) }}</b></td></tr>{% endfor %}
+</tbody></table></div><small>Nodes run includes seeds and tests, excluding skips. Lost = previously successful models no longer passing.</small></section>
+{% if demo and history|length==4 %}
+<aside><b>Final retry: {{ '%.1f'|format(100*(1-history[2].seconds/last.seconds)) }}% less wall time.</b> It ran {{ history[2].attempted }} nodes instead of {{ last.attempted }}. The corrected full rebuild confirmed all eight views.</aside>
+{% else %}<aside><b>Next:</b> {{ 'Inspect failures before retrying.' if last.failed or test_issues else 'Verify remaining nodes and compare source and destination outputs.' }}</aside>{% endif %}
+{% if not demo %}
+<section><h2>Which groups are passing?</h2><p>Last successful build status by original assessment group. A successful build does not prove equivalent results.</p>
+<div class="scroll"><table><thead><tr><th>Source group</th><th class="bar">Passing within group</th><th>Passed / total</th><th>Remaining</th></tr></thead><tbody>
+{% for code,label in labels.items() if counts.get(code) %}<tr><td>{{ label }}</td><td>{{ bar(passed_by_bucket[code],counts[code]) }}</td><td>{{ passed_by_bucket[code] }} / {{ counts[code] }}</td><td>{{ counts[code]-passed_by_bucket[code] }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endif %}
+<details><summary>View the original source assessment ({{ '{:,}'.format(total) }} models)</summary>{{ inventory() }}</details>
+<footer>Source: {{ 'recorded dbt commands · row 02 · two final rows matched BigQuery' if demo else 'dbt run_results.json · elapsed time reported by dbt · data parity not measured' }}. Time is not billed compute.</footer>
+{% endif %}</main></body></html>
