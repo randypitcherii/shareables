@@ -1,0 +1,10 @@
+# Reproducing the checks
+
+Use a fresh, disposable [self-collaboration clean room](https://docs.databricks.com/aws/en/clean-rooms/create-clean-room) with no other assets. Use only your own two aliases, keep shared output disabled, and create an output catalog for the runner. Import the two Python source notebooks and use environment 4. Run all tasks as the same runner. These are manual notebook steps; the local Makefile does not provision infrastructure.
+
+1. Run `probe.py` with `mode=seed`. Read `sentinel` in the runner’s output catalog and verify that it contains only 7. Record `namespace` from `observations` (the **inside** catalog and schema).
+2. **Disposable fixtures only:** the next test attempts to append and overwrite `sentinel`. Never pass an existing production schema. Run `probe.py` with `mode=follow`, `priorcat=cr_output_catalog` and `prior` set to the seed schema from step 1. Read both observations tables and recheck `sentinel` from the workspace.
+3. Run `probe.py` with `mode=empty` and `mode=failure` separately. Run `extras.py` with `mode=persist`, `mode=discard` and `mode=afterwrite` separately. Two branches intentionally fail. `persist` retains its diagnostics even if its table creation fails. Fixture name suffixes in these copies are generic.
+4. Compare the Clean Rooms task-run API `output_info` with the runner catalog’s schema listing, excluding `information_schema`. Check scheduled expiration against completion. The original runner also attempted `DROP SCHEMA <output_catalog>.<seed_schema> RESTRICT` on the nonempty test schema. Never use `CASCADE`.
+
+`make verify CAPTURE=/private/path` checks the original local capture against [the snapshot](../results/matrix_results.json), **not a fresh run**. The checker expects `events` (task-runs JSON), `visible` (JSON schema names), `README.md` (one `- [mode](url): STATUS — task 123` line per task), and SQL Statement Execution responses named `seed.sql`, `follow.sql`, `persist.sql` (label, result, detail), `control.sql`, `post.sql` (sentinel reads), `early.sql` (restricted drop). Raw captures include workspace identifiers and stay private. The snapshot contains no raw logs.

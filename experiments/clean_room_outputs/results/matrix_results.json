@@ -1,0 +1,51 @@
+{
+  "runs": {
+    "seed": {
+      "state": "SUCCESS",
+      "published": true,
+      "scheduled_days": 30
+    },
+    "follow": {
+      "state": "SUCCESS",
+      "published": true,
+      "scheduled_days": 30
+    },
+    "persist": {
+      "state": "SUCCESS",
+      "published": true,
+      "scheduled_days": 30
+    },
+    "empty": {
+      "state": "SUCCESS",
+      "published": false
+    },
+    "discard": {
+      "state": "SUCCESS",
+      "published": false
+    },
+    "failure": {
+      "state": "FAILED",
+      "published": false
+    },
+    "afterwrite": {
+      "state": "FAILED",
+      "published": false
+    }
+  },
+  "central_quota_slots": null,
+  "same_run": {
+    "temp_table_join": 14,
+    "temp_view": 7
+  },
+  "workspace_before_after": [
+    7,
+    7
+  ],
+  "later_run": {
+    "select_insert_overwrite": "42501 USE SCHEMA",
+    "temp_table_and_view": "TABLE_OR_VIEW_NOT_FOUND"
+  },
+  "create_schema": "CREATE SCHEMA denied",
+  "main.default": "SCHEMA_NOT_FOUND",
+  "drop_schema_restrict": "42501 read-only"
+}

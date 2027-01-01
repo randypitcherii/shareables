@@ -1,0 +1,4 @@
+.verified
+.env
+.venv/
+__pycache__/
